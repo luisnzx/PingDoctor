@@ -126,6 +126,7 @@ function setupIpc() {
   ipcMain.handle('engine:getAiConfig', () => engine ? engine.getAiConfig() : null);
   ipcMain.handle('engine:setAiConfig', (_e, cfg) => engine ? engine.setAiConfig(cfg) : null);
   ipcMain.handle('engine:diagnoseWithAi', (_e, payload) => engine ? engine.diagnoseWithAi(payload) : { ok: false, error: 'Engine unavailable' });
+  ipcMain.handle('engine:diagnoseContext', (_e, payload) => engine ? engine.diagnoseContext(payload) : null);
   ipcMain.handle('engine:applyFix', (_e, fixId) => engine ? engine.applyFix(fixId) : { ok: false });
   ipcMain.handle('engine:showInFolder', (_e, exePath) => {
     if (exePath && fs.existsSync(exePath)) {

@@ -160,3 +160,39 @@ test('NetworkAnalyzer tracks session maxPingMs and activeApp maxLatencyMs', () =
   assert.equal(s3.activeApp.latencyMs, 24);
   assert.equal(s3.activeApp.maxLatencyMs, 63);
 });
+
+test('NetworkAnalyzer classifies router spike + heavy hog on 100 Mbps as link_bufferbloat and skips 13 ms recovery', () => {
+  const analyzer = new NetworkAnalyzer(60);
+  for (let i = 0; i < 4; i++) {
+    analyzer.ingest({ ts: 1000 + i * 1000, pingMs: 8, gatewayPingMs: 1, linkSpeedMbps: 100, rxKbps: 10, txKbps: 5, processes: [] });
+  }
+  const bloat = analyzer.ingest({
+    ts: 5000,
+    pingMs: 475,
+    gatewayPingMs: 36,
+    linkSpeedMbps: 100,
+    rxKbps: 11800,
+    txKbps: 494,
+    processes: [
+      { pid: 9772, name: 'EpicGamesLauncher', tcpOutbound: 4, udpTotal: 0, otherKbps: 11200, ioKbps: 5000 }
+    ]
+  });
+  assert.equal(bloat.status, 'spike');
+  assert.equal(bloat.causeCode, 'link_bufferbloat');
+  assert.equal(bloat.incidents.length, 1);
+
+  const recovery = analyzer.ingest({
+    ts: 12000,
+    pingMs: 13,
+    gatewayPingMs: 1,
+    linkSpeedMbps: 100,
+    rxKbps: 400,
+    txKbps: 20,
+    processes: [
+      { pid: 9772, name: 'EpicGamesLauncher', tcpOutbound: 2, udpTotal: 0, otherKbps: 300, ioKbps: 100 }
+    ]
+  });
+  assert.equal(recovery.status, 'elevated');
+  assert.equal(recovery.causeCode, 'lingering_jitter_hog');
+  assert.equal(recovery.incidents.length, 1);
+});

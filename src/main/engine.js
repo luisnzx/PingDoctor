@@ -5,7 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const EventEmitter = require('events');
 const { NetworkAnalyzer, normalizeName } = require('./analyzer');
-const { collectDeepAudit, detectLocalAi, runAiDiagnosis } = require('./diagnostics');
+const { collectDeepAudit, detectLocalAi, runAiDiagnosis, diagnoseTargetContext } = require('./diagnostics');
 
 const DEFAULT_PROTECTED = [
   'discord', 'zoom', 'teams', 'ms-teams',
@@ -141,7 +141,32 @@ class PingDoctorEngine extends EventEmitter {
     });
   }
 
+  async diagnoseContext({ incidentId = null, pid = null, lang = 'es' }) {
+    const snap = this.lastSnapshot;
+    const incident = (incidentId && snap && Array.isArray(snap.incidents))
+      ? snap.incidents.find(i => i.id === incidentId) || null
+      : null;
+    const processInfo = (pid && snap && Array.isArray(snap.processes))
+      ? snap.processes.find(p => p.pid === Number(pid)) || null
+      : null;
+
+    return diagnoseTargetContext({
+      incident,
+      processInfo,
+      snapshot: snap,
+      lang
+    });
+  }
+
   async applyFix(fixId) {
+    if (!fixId) return { ok: false, detail: 'Missing fixId' };
+    if (String(fixId).startsWith('suspend_pid:')) {
+      const parts = String(fixId).split(':');
+      const pid = Number(parts[1]);
+      const name = parts.slice(2).join(':') || String(pid);
+      const ok = this.suspendProcess(pid, name);
+      return { ok, detail: ok ? `Paused ${name}` : `Could not pause PID ${pid}` };
+    }
     if (fixId === 'flush_dns') {
       return this.flushDns();
     }

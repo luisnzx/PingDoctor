@@ -44,6 +44,7 @@ input[type="checkbox"] {
 
 .text-muted { color: var(--text-muted); }
 .text-dim { color: var(--text-dim); }
+.hidden { display: none !important; }
 .empty-cell { color: var(--text-dim); padding: 14px 8px; }
 .ping-err { color: var(--fault); font-weight: 600; }
 
@@ -256,6 +257,7 @@ input[type="checkbox"] {
 .game-head { display: flex; justify-content: space-between; align-items: center; }
 .game-method { font-size: 10px; color: var(--text-dim); }
 .game-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.game-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 2px; }
 .game-name { font-size: 12px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-ms { font-size: 13px; font-weight: 650; color: var(--bone); flex-shrink: 0; }
 .game-meta { font-size: 10.5px; color: var(--text-dim); }
@@ -493,7 +495,22 @@ input[type="checkbox"] {
 }
 
 /* Incidents & Rules */
-.full-pane { flex: 1; }
+.full-pane { flex: 1; min-width: 0; overflow: hidden; }
+.incidents-pane { gap: 8px; }
+.spike-drawer {
+  border-top: 1px solid var(--border-strong);
+  padding-top: 8px;
+  max-height: 220px;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.spike-drawer-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .rules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; min-height: 0; }
 .rule-add-row { display: flex; gap: 6px; margin-bottom: 8px; flex-shrink: 0; }
 .flex-1 { flex: 1; }

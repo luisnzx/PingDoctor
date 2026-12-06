@@ -42,7 +42,7 @@ const I18N = {
     askAiBtn: 'Analizar con IA',
     lblAiEmpty: 'Configura Gemini (con tu API key) o usa Ollama local para analizar tus datos reales de sistema, Ethernet y router.',
     lblIncTitle: 'Registro de picos y cortes',
-    lblIncSub: 'Captura automática cada vez que la latencia se dispara o hay pérdida',
+    lblIncSub: 'Haz clic en cualquier pico para diagnosticarlo y resolverlo',
     exportCsv: 'Exportar CSV',
     thIncTime: 'Hora',
     thIncPing: 'Ping',
@@ -50,6 +50,10 @@ const I18N = {
     thIncTraffic: 'Tráfico',
     thIncCause: 'Diagnóstico',
     thIncSuspect: 'Sospechoso',
+    thIncAction: 'Acción',
+    diagnoseBtn: 'Diagnosticar',
+    diagnoseAppBtn: 'Diagnosticar app',
+    spikeSendAiBtn: 'Analizar con IA',
     lblProtectedTitle: 'Apps protegidas (Prioridad Alta)',
     lblProtectedSub: 'Nunca se pausan y reciben prioridad en Modo Prioridad',
     lblAutoPriority: 'Auto-Prioridad al detectarlas',
@@ -89,6 +93,8 @@ const I18N = {
     diag: {
       stable: (s) => `Conexión estable · ${s.pingMs >= 0 ? s.pingMs + ' ms' : '--'} hacia ${s.target} · Router a ${s.gatewayPingMs >= 0 ? s.gatewayPingMs + ' ms' : '--'}`,
       single_timeout: (s) => `1 paquete perdido hacia ${s.target} (router estable a ${s.gatewayPingMs >= 0 ? s.gatewayPingMs + ' ms' : '--'})`,
+      link_bufferbloat: (s) => `Saturación de enlace (${s.causeDetail}) congestionando el router`,
+      lingering_jitter_hog: (s) => `Inestabilidad tras pico reciente (jitter ${s.jitterMs} ms) — ${s.causeDetail} sigue activo`,
       router_congestion: (s) => `Congestión local en Router / Wi-Fi (${s.causeDetail}) — no es un programa del PC`,
       process_hog: (s) => `${s.pingMs >= 0 ? 'Pico de ' + s.pingMs + ' ms' : 'Corte'} — ${s.causeDetail} está saturando la red`,
       bandwidth_saturation: (s) => `Saturación de ancho de banda (${s.causeDetail}) afectando tu latencia`,
@@ -146,7 +152,7 @@ const I18N = {
     askAiBtn: 'Analyze with AI',
     lblAiEmpty: 'Configure Gemini (API key) or local Ollama to analyze real system, Ethernet, and router data.',
     lblIncTitle: 'Latency Spike & Drop Log',
-    lblIncSub: 'Recorded automatically whenever latency spikes or packets drop',
+    lblIncSub: 'Click any spike to diagnose root cause and resolve it',
     exportCsv: 'Export CSV',
     thIncTime: 'Time',
     thIncPing: 'Ping',
@@ -154,6 +160,10 @@ const I18N = {
     thIncTraffic: 'Traffic',
     thIncCause: 'Diagnosis',
     thIncSuspect: 'Suspect',
+    thIncAction: 'Action',
+    diagnoseBtn: 'Diagnose',
+    diagnoseAppBtn: 'Diagnose app',
+    spikeSendAiBtn: 'Analyze with AI',
     lblProtectedTitle: 'Protected Apps (High Priority)',
     lblProtectedSub: 'Never paused and boosted while Priority Mode is active',
     lblAutoPriority: 'Auto-Priority when detected',
@@ -193,6 +203,8 @@ const I18N = {
     diag: {
       stable: (s) => `Connection stable · ${s.pingMs >= 0 ? s.pingMs + ' ms' : '--'} to ${s.target} · Router at ${s.gatewayPingMs >= 0 ? s.gatewayPingMs + ' ms' : '--'}`,
       single_timeout: (s) => `1 packet dropped to ${s.target} (router stable at ${s.gatewayPingMs >= 0 ? s.gatewayPingMs + ' ms' : '--'})`,
+      link_bufferbloat: (s) => `Link saturation (${s.causeDetail}) causing router bufferbloat`,
+      lingering_jitter_hog: (s) => `Post-spike jitter (${s.jitterMs} ms) — ${s.causeDetail} is still active`,
       router_congestion: (s) => `Local Wi-Fi / Router congestion (${s.causeDetail}) — not caused by a PC app`,
       process_hog: (s) => `${s.pingMs >= 0 ? 'Lag spike (' + s.pingMs + ' ms)' : 'Drop'} — ${s.causeDetail} is saturating the network`,
       bandwidth_saturation: (s) => `Bandwidth saturation (${s.causeDetail}) is raising latency`,
@@ -216,10 +228,36 @@ let activeTab = 'monitor';
 let latestSample = null;
 let latestAudit = null;
 let selectedPid = null;
+let selectedIncidentId = null;
 let hoverIndex = -1;
 let gatewayOptionAdded = false;
 
 const el = (id) => document.getElementById(id);
+
+function switchToTab(tabName) {
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tabName);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  activeTab = tabName;
+  const map = { monitor: 'panelMonitor', diagnostics: 'panelDiagnostics', incidents: 'panelIncidents', rules: 'panelRules' };
+  el(map[activeTab]).classList.add('active');
+  if (activeTab === 'rules') renderRules();
+  else if (activeTab === 'diagnostics') loadAiConfigUi();
+  else if (latestSample) renderSample(latestSample);
+}
+
+async function openContextDiagnostics({ pid = null, incidentId = null, prefillAi = '' }) {
+  switchToTab('diagnostics');
+  showToast(I18N[lang].toastAuditRunning);
+  if (prefillAi) {
+    el('aiQuestionInput').value = prefillAi;
+  }
+  const res = await window.pingDoctor.diagnoseContext({ pid, incidentId, lang });
+  if (res && res.audit) {
+    renderAudit(res.audit);
+  }
+}
 
 function escapeHtml(str) {
   return String(str || '')
@@ -328,6 +366,9 @@ function applyTranslations() {
   el('thIncTraffic').textContent = t.thIncTraffic;
   el('thIncCause').textContent = t.thIncCause;
   el('thIncSuspect').textContent = t.thIncSuspect;
+  el('thIncAction').textContent = t.thIncAction;
+  el('btnDiagnoseGame').textContent = t.diagnoseBtn;
+  el('spikeSendAiBtn').textContent = t.spikeSendAiBtn;
   el('lblProtectedTitle').textContent = t.lblProtectedTitle;
   el('lblProtectedSub').textContent = t.lblProtectedSub;
   el('lblAutoPriority').textContent = t.lblAutoPriority;
@@ -467,6 +508,7 @@ function renderInspector(sample) {
   if (p.exe) {
     btns += `<button class="ctrl-btn ctrl-btn-sm" data-act="folder" data-exe="${escapeHtml(p.exe)}">${escapeHtml(t.openFolder)}</button>`;
   }
+  btns += `<button class="ctrl-btn ctrl-btn-sm ctrl-btn-accent" data-act="diagnose" data-pid="${p.pid}" data-name="${escapeHtml(p.name)}">${escapeHtml(t.diagnoseAppBtn)}</button>`;
 
   body.innerHTML = `
     <div>
@@ -552,7 +594,7 @@ function renderIncidents(sample) {
 
   const tbody = el('incidentTableBody');
   if (!list.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">${escapeHtml(t.noIncidents)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">${escapeHtml(t.noIncidents)}</td></tr>`;
     return;
   }
 
@@ -564,16 +606,47 @@ function renderIncidents(sample) {
     const tx = formatRate(inc.txKbps);
     const diagFn = t.diag[inc.causeCode] || t.diag.upstream_jitter;
     const causeText = diagFn({ ...sample, ...inc });
+    const selClass = inc.id === selectedIncidentId ? 'selected' : '';
 
     return `
-      <tr>
+      <tr data-inc-id="${escapeHtml(inc.id || '')}" class="${selClass}">
         <td class="mono">${escapeHtml(time)}</td>
         <td class="mono ping-err">${escapeHtml(ping)}</td>
         <td class="mono">${escapeHtml(gw)}</td>
         <td class="mono">↓ ${rx.val}${rx.unit} · ↑ ${tx.val}${tx.unit}</td>
         <td>${escapeHtml(causeText)}</td>
         <td class="mono">${escapeHtml(inc.suspectName || '—')}</td>
+        <td><button class="ctrl-btn ctrl-btn-xs ctrl-btn-accent" data-inc-diag="${escapeHtml(inc.id || '')}">${escapeHtml(t.diagnoseBtn)}</button></td>
       </tr>
+    `;
+  }).join('');
+}
+
+async function openSpikeDrawer(incidentId) {
+  if (!incidentId) return;
+  selectedIncidentId = incidentId;
+  const drawer = el('spikeDetailDrawer');
+  const body = el('spikeDrawerBody');
+  drawer.classList.remove('hidden');
+  body.innerHTML = `<p class="inspector-empty">${escapeHtml(I18N[lang].toastAuditRunning)}</p>`;
+
+  const res = await window.pingDoctor.diagnoseContext({ incidentId, lang });
+  if (!res || !res.audit) return;
+  renderAudit(res.audit);
+
+  const findings = res.audit.findings || [];
+  body.innerHTML = findings.slice(0, 4).map(f => {
+    const title = lang === 'es' ? f.titleEs : f.titleEn;
+    const detail = lang === 'es' ? f.detailEs : f.detailEn;
+    const fixBtn = f.fixId
+      ? `<button class="ctrl-btn ctrl-btn-xs ctrl-btn-accent" data-fix="${escapeHtml(f.fixId)}">${escapeHtml(I18N[lang].applyFix)}</button>`
+      : '';
+    return `
+      <div class="audit-card ${escapeHtml(f.severity)}">
+        <div class="audit-title">${escapeHtml(title)}</div>
+        <div class="audit-detail">${escapeHtml(detail)}</div>
+        ${fixBtn}
+      </div>
     `;
   }).join('');
 }
@@ -713,17 +786,20 @@ function renderSample(sample) {
   el('subPing').textContent = `Base ${sample.baselinePingMs} ms · P95 ${sample.p95PingMs >= 0 ? sample.p95PingMs : '--'} ms`;
 
   // Active Game / Call Latency
+  const diagGameBtn = el('btnDiagnoseGame');
   if (sample.activeApp) {
     const g = sample.activeApp;
     el('gameName').textContent = g.name;
     el('gameMethod').textContent = g.method ? `${g.method}${g.remote ? ' · ' + g.remote : ''}` : (g.remote || '—');
     el('gameMs').textContent = g.latencyMs >= 0 ? `${g.latencyMs} ms` : '-- ms';
     el('gameMeta').textContent = `${t.gameMaxPrefix}: ${g.maxLatencyMs >= 0 ? g.maxLatencyMs + ' ms' : '-- ms'}`;
+    diagGameBtn.classList.remove('hidden');
   } else {
     el('gameName').textContent = t.noActiveGame;
     el('gameMethod').textContent = '—';
     el('gameMs').textContent = '-- ms';
     el('gameMeta').textContent = `${t.gameMaxPrefix}: -- ms`;
+    diagGameBtn.classList.add('hidden');
   }
 
   el('valGateway').textContent = sample.gatewayPingMs >= 0 ? String(sample.gatewayPingMs) : '--';
@@ -756,17 +832,44 @@ function renderSample(sample) {
 
 // Tabs
 document.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-    btn.classList.add('active');
-    activeTab = btn.dataset.tab;
-    const map = { monitor: 'panelMonitor', diagnostics: 'panelDiagnostics', incidents: 'panelIncidents', rules: 'panelRules' };
-    el(map[activeTab]).classList.add('active');
-    if (activeTab === 'rules') renderRules();
-    else if (activeTab === 'diagnostics') loadAiConfigUi();
-    else if (latestSample) renderSample(latestSample);
-  });
+  btn.addEventListener('click', () => switchToTab(btn.dataset.tab));
+});
+
+el('btnDiagnoseGame').addEventListener('click', () => {
+  if (!latestSample || !latestSample.activeApp) return;
+  const g = latestSample.activeApp;
+  const q = lang === 'es'
+    ? `Estoy jugando/usando ${g.name} (${g.latencyMs} ms actual, ${g.maxLatencyMs} ms máx). Diagnostica qué está causando picos o latencia alta y cómo resolverlo.`
+    : `I am using ${g.name} (${g.latencyMs} ms live, ${g.maxLatencyMs} ms max). Diagnose what causes spikes or high latency and how to fix it.`;
+  openContextDiagnostics({ pid: g.pid, prefillAi: q });
+});
+
+el('incidentTableBody').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-inc-diag]');
+  const row = e.target.closest('tr[data-inc-id]');
+  const incId = (btn && btn.dataset.incDiag) || (row && row.dataset.incId);
+  if (incId) openSpikeDrawer(incId);
+});
+
+el('spikeDrawerBody').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-fix]');
+  if (!btn) return;
+  await window.pingDoctor.applyFix(btn.dataset.fix);
+  showToast(I18N[lang].toastFixApplied);
+});
+
+el('spikeCloseBtn').addEventListener('click', () => {
+  el('spikeDetailDrawer').classList.add('hidden');
+});
+
+el('spikeSendAiBtn').addEventListener('click', () => {
+  const inc = latestSample && latestSample.incidents && latestSample.incidents.find(i => i.id === selectedIncidentId);
+  const q = inc
+    ? (lang === 'es'
+        ? `Tuve un pico de ${inc.pingMs} ms (router ${inc.gatewayPingMs} ms, descarga ${Math.round(inc.rxKbps)} KB/s, sospechoso: ${inc.suspectName || 'ninguno'}). ¿Por qué pasó y qué debo cambiar para que no vuelva a pasar?`
+        : `I had a ${inc.pingMs} ms spike (router ${inc.gatewayPingMs} ms, download ${Math.round(inc.rxKbps)} KB/s, suspect: ${inc.suspectName || 'none'}). Why did it happen and how do I fix it?`)
+    : '';
+  openContextDiagnostics({ incidentId: selectedIncidentId, prefillAi: q });
 });
 
 el('targetSelect').addEventListener('change', (e) => window.pingDoctor.setTarget(e.target.value));
@@ -821,6 +924,12 @@ el('inspectorBody').addEventListener('click', async (e) => {
   else if (act === 'idle') await window.pingDoctor.deprioritizeProcess(pid, name);
   else if (act === 'protect') await window.pingDoctor.toggleProtected(name);
   else if (act === 'folder') await window.pingDoctor.showInFolder(exe);
+  else if (act === 'diagnose') {
+    const q = lang === 'es'
+      ? `Diagnostica el impacto de red y latencia del proceso ${name} (#${pid}) en mi sistema y dime cómo optimizarlo.`
+      : `Diagnose the network and latency impact of process ${name} (#${pid}) and how to optimize it.`;
+    openContextDiagnostics({ pid, prefillAi: q });
+  }
 });
 
 // Diagnostics & Auto-Fix events

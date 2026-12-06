@@ -163,15 +163,10 @@ class NetworkAnalyzer {
     const isSingleLoss = entry.pingMs < 0 && !consecutiveLoss;
     const isGwSpike = entry.gatewayPingMs >= gwSpikeThreshold && validGw.length >= 4;
 
-    let status = 'healthy';
-    if (consecutiveLoss) {
-      status = 'offline';
-    } else if (isPingSpike || isSingleLoss || jitterMs >= 18) {
-      status = 'spike';
-    } else if ((entry.pingMs >= 0 && entry.pingMs > baselinePingMs + 15 && validPings.length >= 4) || jitterMs >= 8 || packetLossPct >= 5) {
-      status = 'elevated';
-    }
-
+    const linkCapacityKbps = (sample.linkSpeedMbps > 0)
+      ? (sample.linkSpeedMbps * 1000) / 8
+      : 12500;
+    const isLinkSaturated = (entry.rxKbps + entry.txKbps) >= Math.max(800, linkCapacityKbps * 0.45);
     const heavyTraffic = entry.rxKbps >= 350 || entry.txKbps >= 150;
 
     // Suspects require actual outbound sockets AND meaningful network activity
@@ -190,12 +185,24 @@ class NetworkAnalyzer {
 
     const topSuspect = suspects[0] || null;
 
+    let status = 'healthy';
+    if (consecutiveLoss) {
+      status = 'offline';
+    } else if (isPingSpike || isSingleLoss) {
+      status = 'spike';
+    } else if ((entry.pingMs >= 0 && entry.pingMs > baselinePingMs + 15 && validPings.length >= 4) || jitterMs >= 8 || packetLossPct >= 5) {
+      status = 'elevated';
+    }
+
     let causeCode = 'stable';
     let causeDetail = '';
     if (status === 'offline') {
       causeCode = isGwSpike || entry.gatewayPingMs < 0 ? 'local_disconnect' : 'isp_timeout';
     } else if (isSingleLoss) {
-      if (isGwSpike) {
+      if (isGwSpike && isLinkSaturated && topSuspect) {
+        causeCode = 'link_bufferbloat';
+        causeDetail = `${topSuspect.name} (${Math.round(entry.rxKbps)} KB/s ↓ · Gw ${entry.gatewayPingMs} ms)`;
+      } else if (isGwSpike) {
         causeCode = 'router_congestion';
         causeDetail = `${sample.gatewayIp || 'Router'} (${entry.gatewayPingMs} ms)`;
       } else if (topSuspect && heavyTraffic) {
@@ -204,8 +211,13 @@ class NetworkAnalyzer {
       } else {
         causeCode = 'single_timeout';
       }
-    } else if (status === 'spike' || status === 'elevated') {
-      if (isGwSpike) {
+    } else if (status === 'spike') {
+      if (isGwSpike && (isLinkSaturated || (topSuspect && heavyTraffic))) {
+        causeCode = 'link_bufferbloat';
+        causeDetail = topSuspect
+          ? `${topSuspect.name} (${Math.round(entry.rxKbps)} KB/s ↓ · Gw ${entry.gatewayPingMs} ms)`
+          : `${Math.round(entry.rxKbps)} KB/s ↓ · Gw ${entry.gatewayPingMs} ms`;
+      } else if (isGwSpike) {
         causeCode = 'router_congestion';
         causeDetail = `${sample.gatewayIp || 'Router'} (${entry.gatewayPingMs} ms)`;
       } else if (topSuspect) {
@@ -214,6 +226,13 @@ class NetworkAnalyzer {
       } else if (heavyTraffic) {
         causeCode = 'bandwidth_saturation';
         causeDetail = `${Math.round(entry.rxKbps)} KB/s ↓ · ${Math.round(entry.txKbps)} KB/s ↑`;
+      } else {
+        causeCode = 'upstream_jitter';
+      }
+    } else if (status === 'elevated') {
+      if (topSuspect) {
+        causeCode = 'lingering_jitter_hog';
+        causeDetail = topSuspect.name;
       } else if (packetLossPct >= 5) {
         causeCode = 'isp_loss';
       } else {
@@ -221,18 +240,27 @@ class NetworkAnalyzer {
       }
     }
 
-    if ((status === 'spike' || status === 'offline') && (entry.ts - this._lastSpikeAt > 8000)) {
+    // Only log actual spikes / timeouts / offline transitions (never lingering recovery jitter at 13 ms)
+    const shouldLogIncident = (consecutiveLoss || isPingSpike || isSingleLoss || isGwSpike);
+    if (shouldLogIncident && (this._lastSpikeAt === 0 || entry.ts - this._lastSpikeAt > 6000)) {
       this._lastSpikeAt = entry.ts;
       this.incidents.unshift({
+        id: `${entry.ts}_${this.incidents.length}`,
         ts: entry.ts,
         pingMs: entry.pingMs,
+        baselinePingMs,
         gatewayPingMs: entry.gatewayPingMs,
+        linkSpeedMbps: sample.linkSpeedMbps || 0,
         rxKbps: entry.rxKbps,
         txKbps: entry.txKbps,
         causeCode,
         causeDetail,
         suspectName: topSuspect ? topSuspect.name : null,
-        suspectPid: topSuspect ? topSuspect.pid : null
+        suspectPid: topSuspect ? topSuspect.pid : null,
+        suspectRole: topSuspect ? topSuspect.role : null,
+        activeAppName: activeApp ? activeApp.name : null,
+        activeAppLatencyMs: activeApp ? activeApp.latencyMs : -1,
+        resolved: false
       });
       if (this.incidents.length > 50) {
         this.incidents.pop();

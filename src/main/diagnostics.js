@@ -419,11 +419,84 @@ async function runAiDiagnosis({ provider = 'gemini', apiKey = '', model = '', lo
   };
 }
 
+async function diagnoseTargetContext({ incident = null, processInfo = null, snapshot = null, lang = 'es' }) {
+  const audit = await collectDeepAudit(snapshot);
+  const findings = [...(audit.findings || [])];
+  const fixes = [];
+
+  if (incident) {
+    const linkCapKbps = incident.linkSpeedMbps > 0 ? (incident.linkSpeedMbps * 1000) / 8 : 12500;
+    const utilPct = Math.round(((incident.rxKbps + incident.txKbps) / linkCapKbps) * 100);
+
+    if (utilPct >= 45 && incident.gatewayPingMs >= 15) {
+      findings.unshift({
+        id: 'incident_bufferbloat',
+        severity: 'warn',
+        titleEs: `Saturación de enlace (${utilPct}% de ${incident.linkSpeedMbps || 100} Mbps) causando bufferbloat en router (${incident.gatewayPingMs} ms)`,
+        titleEn: `Link saturation (${utilPct}% of ${incident.linkSpeedMbps || 100} Mbps) caused router bufferbloat (${incident.gatewayPingMs} ms)`,
+        detailEs: `Descargabas a ${Math.round(incident.rxKbps)} KB/s cuando ocurrió el pico (${incident.pingMs} ms). Limitar o pausar descargas evita este pico al instante.`,
+        detailEn: `Download was at ${Math.round(incident.rxKbps)} KB/s during the ${incident.pingMs} ms spike. Pausing background downloads fixes this immediately.`,
+        fixId: 'pause_hogs_and_priority'
+      });
+    } else if (incident.suspectName) {
+      findings.unshift({
+        id: 'incident_suspect',
+        severity: 'warn',
+        titleEs: `Sospechoso principal del pico: ${incident.suspectName}`,
+        titleEn: `Primary spike suspect: ${incident.suspectName}`,
+        detailEs: `El pico (${incident.pingMs >= 0 ? incident.pingMs + ' ms' : 'Timeout'}) coincidió con actividad de ${incident.suspectName}.`,
+        detailEn: `Spike (${incident.pingMs >= 0 ? incident.pingMs + ' ms' : 'Timeout'}) matched activity from ${incident.suspectName}.`,
+        fixId: incident.suspectPid ? `suspend_pid:${incident.suspectPid}:${incident.suspectName}` : 'pause_hogs_and_priority'
+      });
+    } else if (incident.pingMs < 0) {
+      findings.unshift({
+        id: 'incident_drop',
+        severity: 'warn',
+        titleEs: 'Pérdida de paquete hacia el servidor sin saturación local',
+        titleEn: 'Packet drop toward target without local saturation',
+        detailEs: `El router respondió en ${incident.gatewayPingMs} ms. Si se repite, limpia DNS o revisa el trazado ISP en los saltos inferiores.`,
+        detailEn: `Router responded in ${incident.gatewayPingMs} ms. If repeated, flush DNS or check ISP hops below.`,
+        fixId: 'flush_dns'
+      });
+    }
+  }
+
+  if (processInfo) {
+    const isProtected = processInfo.role === 'protected';
+    const actPct = snapshot && snapshot.linkSpeedMbps > 0
+      ? Math.round((processInfo.otherKbps / ((snapshot.linkSpeedMbps * 1000) / 8)) * 100)
+      : 0;
+    findings.unshift({
+      id: 'process_summary',
+      severity: processInfo.role === 'hog' || actPct >= 20 ? 'warn' : 'ok',
+      titleEs: `Diagnóstico de ${processInfo.name} (#${processInfo.pid})`,
+      titleEn: `Diagnosis for ${processInfo.name} (#${processInfo.pid})`,
+      detailEs: `${processInfo.tcpOutbound} sockets TCP · ${processInfo.udpTotal} UDP · ${processInfo.otherKbps} KB/s red · Destino: ${processInfo.remote || '—'}.${isProtected ? ' Protegida contra pausas.' : ''}`,
+      detailEn: `${processInfo.tcpOutbound} TCP sockets · ${processInfo.udpTotal} UDP · ${processInfo.otherKbps} KB/s net · Remote: ${processInfo.remote || '—'}.${isProtected ? ' Protected from pauses.' : ''}`,
+      fixId: isProtected ? 'pause_hogs_and_priority' : (processInfo.suspended ? null : `suspend_pid:${processInfo.pid}:${processInfo.name}`)
+    });
+  }
+
+  for (const f of findings) {
+    if (f.fixId && !fixes.includes(f.fixId)) fixes.push(f.fixId);
+  }
+
+  return {
+    ok: true,
+    contextType: incident ? 'incident' : (processInfo ? 'process' : 'system'),
+    incident,
+    processInfo,
+    audit: { ...audit, findings },
+    fixes
+  };
+}
+
 module.exports = {
   collectDeepAudit,
   evaluateFindings,
   detectLocalAi,
   runAiDiagnosis,
+  diagnoseTargetContext,
   parseTracertHops,
   inspectHostsFile
 };

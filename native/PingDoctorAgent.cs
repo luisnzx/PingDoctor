@@ -72,7 +72,11 @@ namespace PingDoctorAgent
         [DllImport("user32.dll")]
         static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern bool QueryFullProcessImageName(IntPtr hProcess, int dwFlags, StringBuilder lpExeName, ref int lpdwSize);
+
         const uint PROCESS_SUSPEND_RESUME = 0x0800;
+        const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
         const int AF_INET = 2;
         const int TCP_TABLE_OWNER_PID_ALL = 5;
         const int UDP_TABLE_OWNER_PID = 1;
@@ -313,6 +317,36 @@ namespace PingDoctorAgent
             }
         }
 
+        static string GetProcessExePath(Process proc)
+        {
+            try
+            {
+                if (proc.MainModule != null) return proc.MainModule.FileName;
+            }
+            catch { }
+
+            IntPtr h = IntPtr.Zero;
+            try
+            {
+                h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, proc.Id);
+                if (h != IntPtr.Zero)
+                {
+                    var sb = new StringBuilder(1024);
+                    int len = sb.Capacity;
+                    if (QueryFullProcessImageName(h, 0, sb, ref len))
+                    {
+                        return sb.ToString();
+                    }
+                }
+            }
+            catch { }
+            finally
+            {
+                if (h != IntPtr.Zero) CloseHandle(h);
+            }
+            return "";
+        }
+
         static int GetForegroundPid()
         {
             try
@@ -398,8 +432,7 @@ namespace PingDoctorAgent
                     using (var proc = Process.GetProcessById(pid))
                     {
                         string name = proc.ProcessName;
-                        string exePath = "";
-                        try { exePath = proc.MainModule != null ? proc.MainModule.FileName : ""; } catch { }
+                        string exePath = GetProcessExePath(proc);
 
                         ulong otherBytes = 0;
                         ulong rwBytes = 0;

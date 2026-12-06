@@ -67,7 +67,10 @@
                 <span class="game-name" id="gameName">Sin juego o llamada activa</span>
                 <span class="mono game-ms" id="gameMs">-- ms</span>
               </div>
-              <div class="game-meta mono" id="gameMeta">Máx sesión: -- ms</div>
+              <div class="game-foot">
+                <span class="game-meta mono" id="gameMeta">Máx sesión: -- ms</span>
+                <button class="ctrl-btn ctrl-btn-xs hidden" id="btnDiagnoseGame">Diagnosticar</button>
+              </div>
             </div>
 
             <div class="diag-box healthy" id="diagnosisBanner">
@@ -225,11 +228,11 @@
 
     <!-- Tab 3: Incidents -->
     <main class="tab-panel" id="panelIncidents">
-      <section class="pane full-pane">
+      <section class="pane full-pane incidents-pane">
         <div class="pane-head">
           <div>
             <h2 class="pane-title" id="lblIncTitle">Registro de picos y cortes</h2>
-            <span class="pane-sub" id="lblIncSub">Captura automática cada vez que la latencia se dispara o hay pérdida</span>
+            <span class="pane-sub" id="lblIncSub">Haz clic en cualquier pico para diagnosticarlo y resolverlo</span>
           </div>
           <button class="ctrl-btn" id="exportCsvBtn">Exportar CSV</button>
         </div>
@@ -243,10 +246,21 @@
                 <th id="thIncTraffic">Tráfico</th>
                 <th id="thIncCause">Diagnóstico</th>
                 <th id="thIncSuspect">Sospechoso</th>
+                <th id="thIncAction">Acción</th>
               </tr>
             </thead>
             <tbody id="incidentTableBody"></tbody>
           </table>
+        </div>
+        <div class="spike-drawer hidden" id="spikeDetailDrawer">
+          <div class="pane-head">
+            <h3 class="pane-title" id="spikeDrawerTitle">Diagnóstico del pico</h3>
+            <div class="table-controls">
+              <button class="ctrl-btn ctrl-btn-xs" id="spikeSendAiBtn">Analizar con IA</button>
+              <button class="ctrl-btn ctrl-btn-xs" id="spikeCloseBtn">×</button>
+            </div>
+          </div>
+          <div class="spike-drawer-body" id="spikeDrawerBody"></div>
         </div>
       </section>
     </main>

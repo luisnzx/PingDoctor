@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('pingDoctor', {
   getAiConfig: () => ipcRenderer.invoke('engine:getAiConfig'),
   setAiConfig: (cfg) => ipcRenderer.invoke('engine:setAiConfig', cfg),
   diagnoseWithAi: (payload) => ipcRenderer.invoke('engine:diagnoseWithAi', payload),
+  diagnoseContext: (payload) => ipcRenderer.invoke('engine:diagnoseContext', payload),
   applyFix: (fixId) => ipcRenderer.invoke('engine:applyFix', fixId),
   showInFolder: (exePath) => ipcRenderer.invoke('engine:showInFolder', exePath),
   exportIncidents: () => ipcRenderer.invoke('engine:exportIncidents'),
