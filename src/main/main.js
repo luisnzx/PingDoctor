@@ -118,8 +118,15 @@ function setupIpc() {
   ipcMain.handle('engine:toggleProtected', (_e, name) => engine ? engine.toggleProtectedApp(name) : []);
   ipcMain.handle('engine:getRules', () => engine ? engine.getRules() : null);
   ipcMain.handle('engine:setAutoPriority', (_e, enabled) => engine ? engine.setAutoPriority(enabled) : null);
+  ipcMain.handle('engine:setAutoHeal', (_e, enabled) => engine ? engine.setAutoHeal(enabled) : null);
   ipcMain.handle('engine:addBlacklist', (_e, name) => engine ? engine.addBlacklistApp(name) : null);
   ipcMain.handle('engine:removeBlacklist', (_e, name) => engine ? engine.removeBlacklistApp(name) : null);
+  ipcMain.handle('engine:runDeepAudit', () => engine ? engine.runDeepAudit() : null);
+  ipcMain.handle('engine:detectLocalAi', () => engine ? engine.detectLocalAi() : { available: false, models: [] });
+  ipcMain.handle('engine:getAiConfig', () => engine ? engine.getAiConfig() : null);
+  ipcMain.handle('engine:setAiConfig', (_e, cfg) => engine ? engine.setAiConfig(cfg) : null);
+  ipcMain.handle('engine:diagnoseWithAi', (_e, payload) => engine ? engine.diagnoseWithAi(payload) : { ok: false, error: 'Engine unavailable' });
+  ipcMain.handle('engine:applyFix', (_e, fixId) => engine ? engine.applyFix(fixId) : { ok: false });
   ipcMain.handle('engine:showInFolder', (_e, exePath) => {
     if (exePath && fs.existsSync(exePath)) {
       shell.showItemInFolder(exePath);

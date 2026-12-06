@@ -3,18 +3,23 @@
 const I18N = {
   es: {
     tabMonitor: 'Monitor',
+    tabDiagnostics: 'Diagnóstico',
     tabIncidents: 'Picos',
     tabRules: 'Reglas',
     priorityMode: 'Modo Prioridad',
     priorityOn: 'Prioridad: ACTIVA',
-    lblInternetPing: 'PING INTERNET',
-    lblRouterPing: 'ROUTER / WI-FI',
+    lblAutoHealInline: 'Auto-resolver si sube latencia',
+    lblInternetPing: 'LATENCIA INTERNET',
+    lblActiveGame: 'JUEGO / LLAMADA',
+    noActiveGame: 'Sin juego o llamada activa',
+    gameMaxPrefix: 'Máx sesión',
+    lblRouterPing: 'ROUTER / PUERTA',
     lblJitter: 'JITTER / PÉRDIDA',
-    lblBandwidth: 'TRÁFICO RED',
+    lblBandwidth: 'TRÁFICO EQUIPO',
     lblChartTitle: 'Latencia en vivo (60s)',
-    chartHoverDefault: 'Pasa el ratón por la gráfica para inspeccionar',
-    legNet: 'Internet',
-    legGw: 'Router',
+    chartHoverDefault: 'Pasa el ratón para inspeccionar',
+    legNet: 'Net',
+    legGw: 'Gw',
     legBase: 'Base',
     lblProcTitle: 'Procesos con red activa',
     procFilter: 'Filtrar...',
@@ -26,6 +31,16 @@ const I18N = {
     thRemote: 'Destino',
     lblInspectorTitle: 'Inspector de proceso',
     lblInspectorEmpty: 'Selecciona un proceso de la tabla para ver su ruta, sockets y controles.',
+    lblDeepAuditTitle: 'Auditoría de Sistema, Ethernet y Router',
+    lblDeepAuditSub: 'Inspecciona enlace físico, errores NIC, saltos del router, DNS, servicios y archivo hosts',
+    runAuditBtn: 'Diagnosticar sistema y red',
+    autoFixAllBtn: 'Resolver problemas seguros',
+    lblAuditEmpty: 'Pulsa "Diagnosticar sistema y red" para analizar adaptador Ethernet/Wi-Fi, saltos al router, DNS, servicios y procesos.',
+    lblAiTitle: 'Diagnóstico asistido por IA (Gemini / Local)',
+    lblAiSub: 'Envía telemetría real de Ethernet, tráfico del router, archivos y procesos para diagnóstico experto',
+    detectOllamaBtn: 'Detectar Ollama local',
+    askAiBtn: 'Analizar con IA',
+    lblAiEmpty: 'Configura Gemini (con tu API key) o usa Ollama local para analizar tus datos reales de sistema, Ethernet y router.',
     lblIncTitle: 'Registro de picos y cortes',
     lblIncSub: 'Captura automática cada vez que la latencia se dispara o hay pérdida',
     exportCsv: 'Exportar CSV',
@@ -36,12 +51,13 @@ const I18N = {
     thIncCause: 'Diagnóstico',
     thIncSuspect: 'Sospechoso',
     lblProtectedTitle: 'Apps protegidas (Prioridad Alta)',
-    lblProtectedSub: 'Nunca se pausan y reciben prioridad cuando el Modo Prioridad está activo',
+    lblProtectedSub: 'Nunca se pausan y reciben prioridad en Modo Prioridad',
     lblAutoPriority: 'Auto-Prioridad al detectarlas',
     lblBlacklistTitle: 'Apps pausables en Modo Prioridad',
-    lblBlacklistSub: 'Se pausan al activar Modo Prioridad y se reanudan automáticamente al salir',
+    lblBlacklistSub: 'Se pausan al activar Modo Prioridad y se reanudan al salir',
     addBtn: 'Añadir',
     removeBtn: 'Quitar',
+    applyFix: 'Aplicar solución',
     roles: {
       protected: 'Protegida',
       hog: '2º plano',
@@ -85,23 +101,30 @@ const I18N = {
     toastPriorityOff: 'Modo Prioridad desactivado: procesos restaurados',
     toastDnsOk: 'Caché DNS limpiada',
     toastDnsErr: 'No se pudo limpiar la caché DNS',
-    toastExportOk: 'Historial exportado a CSV'
+    toastExportOk: 'Historial exportado a CSV',
+    toastAuditRunning: 'Analizando sistema, Ethernet, saltos y servicios...',
+    toastFixApplied: 'Corrección aplicada correctamente'
   },
   en: {
     tabMonitor: 'Monitor',
+    tabDiagnostics: 'Diagnostics',
     tabIncidents: 'Spikes',
     tabRules: 'Rules',
     priorityMode: 'Priority Mode',
     priorityOn: 'Priority: ON',
-    lblInternetPing: 'INTERNET PING',
-    lblRouterPing: 'ROUTER / WI-FI',
+    lblAutoHealInline: 'Auto-resolve latency spikes',
+    lblInternetPing: 'INTERNET LATENCY',
+    lblActiveGame: 'ACTIVE GAME / CALL',
+    noActiveGame: 'No active game or call',
+    gameMaxPrefix: 'Session max',
+    lblRouterPing: 'ROUTER / GATEWAY',
     lblJitter: 'JITTER / LOSS',
-    lblBandwidth: 'NET TRAFFIC',
+    lblBandwidth: 'SYSTEM TRAFFIC',
     lblChartTitle: 'Live Latency (60s)',
-    chartHoverDefault: 'Hover chart to inspect exact sample',
-    legNet: 'Internet',
-    legGw: 'Router',
-    legBase: 'Baseline',
+    chartHoverDefault: 'Hover chart to inspect sample',
+    legNet: 'Net',
+    legGw: 'Gw',
+    legBase: 'Base',
     lblProcTitle: 'Active Network Processes',
     procFilter: 'Filter...',
     lblHideSystem: 'Hide system',
@@ -112,6 +135,16 @@ const I18N = {
     thRemote: 'Remote',
     lblInspectorTitle: 'Process Inspector',
     lblInspectorEmpty: 'Select a process row to inspect its path, sockets, and controls.',
+    lblDeepAuditTitle: 'System, Ethernet & Router Audit',
+    lblDeepAuditSub: 'Inspects physical link, NIC errors, router hops, DNS, background services, and hosts file',
+    runAuditBtn: 'Diagnose system & net',
+    autoFixAllBtn: 'Auto-resolve safe issues',
+    lblAuditEmpty: 'Click "Diagnose system & net" to audit your Ethernet/Wi-Fi adapter, router hops, DNS, services, and processes.',
+    lblAiTitle: 'AI-Assisted Diagnostics (Gemini / Local)',
+    lblAiSub: 'Sends real Ethernet, router traffic, system file, and process telemetry for root-cause analysis',
+    detectOllamaBtn: 'Detect local Ollama',
+    askAiBtn: 'Analyze with AI',
+    lblAiEmpty: 'Configure Gemini (API key) or local Ollama to analyze real system, Ethernet, and router data.',
     lblIncTitle: 'Latency Spike & Drop Log',
     lblIncSub: 'Recorded automatically whenever latency spikes or packets drop',
     exportCsv: 'Export CSV',
@@ -128,6 +161,7 @@ const I18N = {
     lblBlacklistSub: 'Paused when Priority Mode turns on and resumed on exit',
     addBtn: 'Add',
     removeBtn: 'Remove',
+    applyFix: 'Apply fix',
     roles: {
       protected: 'Protected',
       hog: 'Background',
@@ -171,13 +205,16 @@ const I18N = {
     toastPriorityOff: 'Priority Mode disabled: processes restored',
     toastDnsOk: 'DNS cache flushed',
     toastDnsErr: 'Failed to flush DNS cache',
-    toastExportOk: 'Incident log exported to CSV'
+    toastExportOk: 'Incident log exported to CSV',
+    toastAuditRunning: 'Auditing system, Ethernet, hops, and services...',
+    toastFixApplied: 'Fix applied successfully'
   }
 };
 
 let lang = 'es';
 let activeTab = 'monitor';
 let latestSample = null;
+let latestAudit = null;
 let selectedPid = null;
 let hoverIndex = -1;
 let gatewayOptionAdded = false;
@@ -203,15 +240,60 @@ function showToast(msg) {
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => t.classList.remove('show'), 2400);
+  showToast._timer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Adjustable Bottom Inspector Splitter
+function initSplitter() {
+  const resizer = el('inspectorResizer');
+  const pane = el('inspectorPane');
+  const col = el('procsCol');
+  const toggleBtn = el('toggleInspectorBtn');
+
+  const savedHeight = Number(localStorage.getItem('pingdoctor.inspectorHeight'));
+  if (savedHeight >= 110 && savedHeight <= 440) {
+    pane.style.height = `${savedHeight}px`;
+  }
+
+  let dragging = false;
+  resizer.addEventListener('mousedown', (e) => {
+    dragging = true;
+    pane.classList.remove('collapsed');
+    document.body.style.cursor = 'ns-resize';
+    e.preventDefault();
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const rect = col.getBoundingClientRect();
+    const newHeight = Math.round(rect.bottom - e.clientY - 3);
+    const clamped = Math.max(96, Math.min(rect.height - 150, newHeight));
+    pane.style.height = `${clamped}px`;
+    localStorage.setItem('pingdoctor.inspectorHeight', String(clamped));
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (dragging) {
+      dragging = false;
+      document.body.style.cursor = '';
+    }
+  });
+
+  toggleBtn.addEventListener('click', () => {
+    const isCollapsed = pane.classList.toggle('collapsed');
+    toggleBtn.textContent = isCollapsed ? '+' : '—';
+  });
 }
 
 function applyTranslations() {
   const t = I18N[lang];
   el('tabMonitor').textContent = t.tabMonitor;
+  el('tabDiagnostics').textContent = t.tabDiagnostics;
   el('tabIncidents').firstChild.textContent = t.tabIncidents + ' ';
   el('tabRules').textContent = t.tabRules;
   el('lblInternetPing').textContent = t.lblInternetPing;
+  el('lblActiveGame').textContent = t.lblActiveGame;
+  el('lblAutoHealInline').textContent = t.lblAutoHealInline;
   el('lblRouterPing').textContent = t.lblRouterPing;
   el('lblJitter').textContent = t.lblJitter;
   el('lblBandwidth').textContent = t.lblBandwidth;
@@ -229,6 +311,14 @@ function applyTranslations() {
   el('thActivity').textContent = t.thActivity;
   el('thRemote').textContent = t.thRemote;
   el('lblInspectorTitle').textContent = t.lblInspectorTitle;
+  el('lblDeepAuditTitle').textContent = t.lblDeepAuditTitle;
+  el('lblDeepAuditSub').textContent = t.lblDeepAuditSub;
+  el('runAuditBtn').textContent = t.runAuditBtn;
+  el('autoFixAllBtn').textContent = t.autoFixAllBtn;
+  el('lblAiTitle').textContent = t.lblAiTitle;
+  el('lblAiSub').textContent = t.lblAiSub;
+  el('detectOllamaBtn').textContent = t.detectOllamaBtn;
+  el('askAiBtn').textContent = t.askAiBtn;
   el('lblIncTitle').textContent = t.lblIncTitle;
   el('lblIncSub').textContent = t.lblIncSub;
   el('exportCsvBtn').textContent = t.exportCsv;
@@ -248,6 +338,7 @@ function applyTranslations() {
   el('langBtn').textContent = lang.toUpperCase();
 
   if (latestSample) renderSample(latestSample);
+  if (latestAudit) renderAudit(latestAudit);
 }
 
 function drawChart(sample) {
@@ -263,10 +354,10 @@ function drawChart(sample) {
 
   const w = rect.width;
   const h = rect.height;
-  const padL = 32;
-  const padR = 8;
+  const padL = 28;
+  const padR = 6;
   const padT = 8;
-  const padB = 12;
+  const padB = 10;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
 
@@ -274,12 +365,13 @@ function drawChart(sample) {
 
   const hist = sample.history || [];
   const allVals = hist.flatMap(p => [p.pingMs, p.gatewayPingMs]).filter(v => v >= 0);
-  const maxVal = Math.max(50, ...allVals, 80);
+  const peak = allVals.length ? Math.max(...allVals) : 20;
+  const maxVal = Math.max(25, Math.ceil((peak * 1.45) / 5) * 5);
 
-  ctx.strokeStyle = '#1e222a';
+  ctx.strokeStyle = '#1f1e1b';
   ctx.lineWidth = 1;
   ctx.font = '10px Consolas, monospace';
-  ctx.fillStyle = '#5d6675';
+  ctx.fillStyle = '#615e56';
   for (let i = 0; i <= 2; i++) {
     const val = Math.round((maxVal / 2) * (2 - i));
     const y = padT + (plotH * i) / 2;
@@ -287,15 +379,14 @@ function drawChart(sample) {
     ctx.moveTo(padL, y);
     ctx.lineTo(w - padR, y);
     ctx.stroke();
-    ctx.fillText(String(val), 2, y + 3);
+    ctx.fillText(String(val), 1, y + 3);
   }
 
-  // Baseline dashed line
   if (sample.baselinePingMs > 0) {
     const by = padT + plotH - Math.min(1, sample.baselinePingMs / maxVal) * plotH;
     ctx.save();
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = '#334155';
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = '#3a3833';
     ctx.beginPath();
     ctx.moveTo(padL, by);
     ctx.lineTo(w - padR, by);
@@ -328,13 +419,14 @@ function drawChart(sample) {
     ctx.stroke();
   };
 
-  drawSeries(p => p.gatewayPingMs, '#64748b', 1.3);
-  drawSeries(p => p.pingMs, sample.status === 'spike' || sample.status === 'offline' ? '#ef4444' : '#10b981', 1.8);
+  drawSeries(p => p.gatewayPingMs, '#6b685f', 1.2);
+  const netColor = (sample.status === 'spike' || sample.status === 'offline') ? '#cf6b6b' : '#e5dec9';
+  drawSeries(p => p.pingMs, netColor, 1.7);
 
   if (hoverIndex >= 0 && hoverIndex < hist.length) {
     const item = hist[hoverIndex];
     const x = padL + (hoverIndex / Math.max(1, hist.length - 1)) * plotW;
-    ctx.strokeStyle = '#475569';
+    ctx.strokeStyle = '#4a4842';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x, padT);
@@ -343,7 +435,7 @@ function drawChart(sample) {
 
     const ts = new Date(item.ts).toLocaleTimeString();
     const rx = formatRate(item.rxKbps);
-    el('chartHoverInfo').textContent = `${ts} · ${I18N[lang].legNet}: ${item.pingMs >= 0 ? item.pingMs + ' ms' : 'Timeout'} · ${I18N[lang].legGw}: ${item.gatewayPingMs >= 0 ? item.gatewayPingMs + ' ms' : '--'} · ↓ ${rx.val} ${rx.unit}`;
+    el('chartHoverInfo').textContent = `${ts} · ${item.pingMs >= 0 ? item.pingMs + 'ms' : 'Err'} · Gw:${item.gatewayPingMs >= 0 ? item.gatewayPingMs + 'ms' : '--'} · ↓${rx.val}${rx.unit}`;
   } else {
     el('chartHoverInfo').textContent = I18N[lang].chartHoverDefault;
   }
@@ -486,6 +578,59 @@ function renderIncidents(sample) {
   }).join('');
 }
 
+function renderAudit(audit) {
+  latestAudit = audit;
+  const container = el('auditResults');
+  if (!audit) return;
+  const t = I18N[lang];
+
+  const adapter = (audit.adapters && audit.adapters[0]) || null;
+  const stat = (audit.adapterStats && audit.adapterStats[0]) || null;
+  const hopsText = (audit.hops || []).map(h => `#${h.hop} ${h.ip} (${h.avgMs >= 0 ? h.avgMs + ' ms' : '*'})`).join(' → ') || '--';
+
+  const specsHtml = `
+    <div class="audit-specs">
+      <div class="insp-kv">
+        <span class="insp-k">ADAPTADOR / ENLACE</span>
+        <span class="insp-v mono">${adapter ? escapeHtml(`${adapter.Name} · ${adapter.LinkSpeed} · ${adapter.FullDuplex ? 'Full' : 'Half'} Duplex`) : '--'}</span>
+      </div>
+      <div class="insp-kv">
+        <span class="insp-k">DNS LOOKUP</span>
+        <span class="insp-v mono">${audit.dnsLatencyMs >= 0 ? audit.dnsLatencyMs + ' ms' : '--'}</span>
+      </div>
+      <div class="insp-kv">
+        <span class="insp-k">NIC ERRORS / DISCARDS</span>
+        <span class="insp-v mono">${stat ? `RX err:${stat.ReceivedPacketErrors} TX err:${stat.OutboundPacketErrors} Drop:${stat.ReceivedDiscardedPackets}` : '--'}</span>
+      </div>
+      <div class="insp-kv">
+        <span class="insp-k">HOSTS CUSTOM ENTRIES</span>
+        <span class="insp-v mono">${audit.hosts ? audit.hosts.customEntryCount : 0}</span>
+      </div>
+      <div class="insp-kv" style="grid-column:1 / -1">
+        <span class="insp-k">TRAZADO ROUTER / ISP</span>
+        <span class="insp-v mono">${escapeHtml(hopsText)}</span>
+      </div>
+    </div>
+  `;
+
+  const findingsHtml = (audit.findings || []).map(f => {
+    const title = lang === 'es' ? f.titleEs : f.titleEn;
+    const detail = lang === 'es' ? f.detailEs : f.detailEn;
+    const fixBtn = f.fixId
+      ? `<button class="ctrl-btn ctrl-btn-sm ctrl-btn-accent" data-fix="${escapeHtml(f.fixId)}">${escapeHtml(t.applyFix)}</button>`
+      : '';
+    return `
+      <div class="audit-card ${escapeHtml(f.severity)}">
+        <div class="audit-title">${escapeHtml(title)}</div>
+        <div class="audit-detail">${escapeHtml(detail)}</div>
+        ${fixBtn}
+      </div>
+    `;
+  }).join('');
+
+  container.innerHTML = specsHtml + findingsHtml;
+}
+
 async function renderRules() {
   if (activeTab !== 'rules') return;
   const rules = await window.pingDoctor.getRules();
@@ -509,6 +654,24 @@ async function renderRules() {
   `).join('');
 }
 
+async function loadAiConfigUi() {
+  const cfg = await window.pingDoctor.getAiConfig();
+  if (!cfg) return;
+  el('aiProviderSelect').value = cfg.provider || 'gemini';
+  el('aiApiKeyInput').value = cfg.apiKey || '';
+  el('aiModelInput').value = cfg.model || (cfg.provider === 'ollama' ? 'llama3.1' : 'gemini-2.5-flash');
+  el('aiLocalUrlInput').value = cfg.localUrl || 'http://127.0.0.1:11434';
+}
+
+function saveAiConfigFromUi() {
+  window.pingDoctor.setAiConfig({
+    provider: el('aiProviderSelect').value,
+    apiKey: el('aiApiKeyInput').value.trim(),
+    model: el('aiModelInput').value.trim(),
+    localUrl: el('aiLocalUrlInput').value.trim()
+  });
+}
+
 function renderSample(sample) {
   latestSample = sample;
   const t = I18N[lang];
@@ -525,7 +688,7 @@ function renderSample(sample) {
   el('nicLabel').textContent = `${sample.nicName} (${sample.nicType}${speed})`;
 
   const badge = el('statusBadge');
-  badge.className = `status-badge ${sample.status}`;
+  badge.className = `status-tag mono ${sample.status}`;
   badge.textContent = t.tags[sample.status] || t.tags.healthy;
 
   const banner = el('diagnosisBanner');
@@ -546,24 +709,40 @@ function renderSample(sample) {
   }
 
   el('valPing').textContent = sample.pingMs >= 0 ? String(sample.pingMs) : 'ERR';
+  el('valMaxPing').textContent = `${lang === 'es' ? 'Máx' : 'Max'} ${sample.maxPingMs >= 0 ? sample.maxPingMs : '--'} ms`;
   el('subPing').textContent = `Base ${sample.baselinePingMs} ms · P95 ${sample.p95PingMs >= 0 ? sample.p95PingMs : '--'} ms`;
+
+  // Active Game / Call Latency
+  if (sample.activeApp) {
+    const g = sample.activeApp;
+    el('gameName').textContent = g.name;
+    el('gameMethod').textContent = g.method ? `${g.method}${g.remote ? ' · ' + g.remote : ''}` : (g.remote || '—');
+    el('gameMs').textContent = g.latencyMs >= 0 ? `${g.latencyMs} ms` : '-- ms';
+    el('gameMeta').textContent = `${t.gameMaxPrefix}: ${g.maxLatencyMs >= 0 ? g.maxLatencyMs + ' ms' : '-- ms'}`;
+  } else {
+    el('gameName').textContent = t.noActiveGame;
+    el('gameMethod').textContent = '—';
+    el('gameMs').textContent = '-- ms';
+    el('gameMeta').textContent = `${t.gameMaxPrefix}: -- ms`;
+  }
 
   el('valGateway').textContent = sample.gatewayPingMs >= 0 ? String(sample.gatewayPingMs) : '--';
   el('subGateway').textContent = sample.gatewayIp || '--';
 
   el('valJitter').textContent = String(sample.jitterMs);
-  el('subLoss').textContent = `${sample.packetLossPct}% ${lang === 'es' ? 'pérdida (60s)' : 'loss (60s)'}`;
+  el('subLoss').textContent = `${sample.packetLossPct}% (60s)`;
 
   const rx = formatRate(sample.rxKbps);
   const tx = formatRate(sample.txKbps);
   el('valRx').textContent = rx.val;
   el('valRxUnit').textContent = rx.unit;
-  el('subTx').textContent = `${lang === 'es' ? 'Subida' : 'Upload'}: ${tx.val} ${tx.unit}`;
+  el('subTx').textContent = `↑ ${tx.val} ${tx.unit}`;
 
   const prioBtn = el('priorityToggle');
   prioBtn.classList.toggle('active', Boolean(sample.priorityMode));
   prioBtn.setAttribute('aria-pressed', String(Boolean(sample.priorityMode)));
   el('priorityLabel').textContent = sample.priorityMode ? t.priorityOn : t.priorityMode;
+  el('autoHealInlineChk').checked = Boolean(sample.autoHeal);
 
   el('incidentCount').textContent = String((sample.incidents || []).length);
 
@@ -582,21 +761,24 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
     btn.classList.add('active');
     activeTab = btn.dataset.tab;
-    const map = { monitor: 'panelMonitor', incidents: 'panelIncidents', rules: 'panelRules' };
+    const map = { monitor: 'panelMonitor', diagnostics: 'panelDiagnostics', incidents: 'panelIncidents', rules: 'panelRules' };
     el(map[activeTab]).classList.add('active');
     if (activeTab === 'rules') renderRules();
+    else if (activeTab === 'diagnostics') loadAiConfigUi();
     else if (latestSample) renderSample(latestSample);
   });
 });
 
-el('targetSelect').addEventListener('change', (e) => {
-  window.pingDoctor.setTarget(e.target.value);
-});
+el('targetSelect').addEventListener('change', (e) => window.pingDoctor.setTarget(e.target.value));
 
 el('priorityToggle').addEventListener('click', async () => {
   const next = !(latestSample && latestSample.priorityMode);
   const res = await window.pingDoctor.setPriorityMode(next);
   showToast(res.priorityMode ? I18N[lang].toastPriorityOn : I18N[lang].toastPriorityOff);
+});
+
+el('autoHealInlineChk').addEventListener('change', async (e) => {
+  await window.pingDoctor.setAutoHeal(e.target.checked);
 });
 
 el('flushDnsBtn').addEventListener('click', async () => {
@@ -621,6 +803,8 @@ el('procTableBody').addEventListener('click', (e) => {
   const row = e.target.closest('tr[data-pid]');
   if (!row) return;
   selectedPid = Number(row.dataset.pid);
+  el('inspectorPane').classList.remove('collapsed');
+  el('toggleInspectorBtn').textContent = '—';
   if (latestSample) renderProcesses(latestSample);
 });
 
@@ -639,17 +823,97 @@ el('inspectorBody').addEventListener('click', async (e) => {
   else if (act === 'folder') await window.pingDoctor.showInFolder(exe);
 });
 
+// Diagnostics & Auto-Fix events
+el('runAuditBtn').addEventListener('click', async () => {
+  showToast(I18N[lang].toastAuditRunning);
+  const audit = await window.pingDoctor.runDeepAudit();
+  renderAudit(audit);
+});
+
+el('autoFixAllBtn').addEventListener('click', async () => {
+  await window.pingDoctor.applyFix('pause_hogs_and_priority');
+  await window.pingDoctor.applyFix('flush_dns');
+  showToast(I18N[lang].toastFixApplied);
+  const audit = await window.pingDoctor.runDeepAudit();
+  renderAudit(audit);
+});
+
+el('auditResults').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-fix]');
+  if (!btn) return;
+  await window.pingDoctor.applyFix(btn.dataset.fix);
+  showToast(I18N[lang].toastFixApplied);
+});
+
+// AI Assistant events
+['aiProviderSelect', 'aiApiKeyInput', 'aiModelInput', 'aiLocalUrlInput'].forEach(id => {
+  el(id).addEventListener('change', saveAiConfigFromUi);
+});
+
+el('aiProviderSelect').addEventListener('change', () => {
+  if (el('aiProviderSelect').value === 'ollama' && el('aiModelInput').value.startsWith('gemini')) {
+    el('aiModelInput').value = 'llama3.1';
+  } else if (el('aiProviderSelect').value === 'gemini' && !el('aiModelInput').value.startsWith('gemini')) {
+    el('aiModelInput').value = 'gemini-2.5-flash';
+  }
+  saveAiConfigFromUi();
+});
+
+el('detectOllamaBtn').addEventListener('click', async () => {
+  saveAiConfigFromUi();
+  const res = await window.pingDoctor.detectLocalAi();
+  if (res.available) {
+    el('aiProviderSelect').value = 'ollama';
+    if (res.models.length) el('aiModelInput').value = res.models[0];
+    saveAiConfigFromUi();
+    showToast(`Ollama OK: ${res.models.join(', ') || 'ready'}`);
+  } else {
+    showToast(lang === 'es' ? 'Ollama local no detectado en puerto 11434' : 'Local Ollama not detected on port 11434');
+  }
+});
+
+el('askAiBtn').addEventListener('click', async () => {
+  saveAiConfigFromUi();
+  const out = el('aiOutputBox');
+  const fixesRow = el('aiFixesRow');
+  out.textContent = lang === 'es' ? 'Recopilando datos del sistema, Ethernet y router y consultando IA...' : 'Collecting system, Ethernet, and router data and querying AI...';
+  fixesRow.innerHTML = '';
+
+  try {
+    const res = await window.pingDoctor.diagnoseWithAi({
+      question: el('aiQuestionInput').value.trim(),
+      audit: latestAudit,
+      lang
+    });
+    if (res && res.audit) renderAudit(res.audit);
+    out.textContent = (res && res.answer) ? res.answer : 'No response';
+    if (res && Array.isArray(res.suggestedFixes) && res.suggestedFixes.length) {
+      fixesRow.innerHTML = res.suggestedFixes.map(f =>
+        `<button class="ctrl-btn ctrl-btn-sm ctrl-btn-accent" data-fix="${escapeHtml(f)}">${escapeHtml(I18N[lang].applyFix)}: ${escapeHtml(f)}</button>`
+      ).join('');
+    }
+  } catch (err) {
+    out.textContent = `Error: ${err.message}`;
+  }
+});
+
+el('aiFixesRow').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-fix]');
+  if (!btn) return;
+  await window.pingDoctor.applyFix(btn.dataset.fix);
+  showToast(I18N[lang].toastFixApplied);
+});
+
 el('exportCsvBtn').addEventListener('click', async () => {
   const res = await window.pingDoctor.exportIncidents();
   if (res && res.ok) showToast(I18N[lang].toastExportOk);
 });
 
-// Chart hover crosshair
 el('latencyCanvas').addEventListener('mousemove', (e) => {
   if (!latestSample || !latestSample.history || latestSample.history.length < 2) return;
   const rect = e.target.getBoundingClientRect();
-  const relX = e.clientX - rect.left - 32;
-  const plotW = Math.max(1, rect.width - 40);
+  const relX = e.clientX - rect.left - 28;
+  const plotW = Math.max(1, rect.width - 34);
   const ratio = Math.min(1, Math.max(0, relX / plotW));
   hoverIndex = Math.round(ratio * (latestSample.history.length - 1));
   drawChart(latestSample);
@@ -659,11 +923,7 @@ el('latencyCanvas').addEventListener('mouseleave', () => {
   if (latestSample) drawChart(latestSample);
 });
 
-// Rules events
-el('autoPriorityChk').addEventListener('change', async (e) => {
-  await window.pingDoctor.setAutoPriority(e.target.checked);
-});
-
+el('autoPriorityChk').addEventListener('change', async (e) => window.pingDoctor.setAutoPriority(e.target.checked));
 el('addProtectedBtn').addEventListener('click', async () => {
   const val = el('addProtectedInput').value.trim();
   if (!val) return;
@@ -671,7 +931,6 @@ el('addProtectedBtn').addEventListener('click', async () => {
   el('addProtectedInput').value = '';
   renderRules();
 });
-
 el('addBlacklistBtn').addEventListener('click', async () => {
   const val = el('addBlacklistInput').value.trim();
   if (!val) return;
@@ -679,14 +938,12 @@ el('addBlacklistBtn').addEventListener('click', async () => {
   el('addBlacklistInput').value = '';
   renderRules();
 });
-
 el('protectedList').addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-rule-remove-prot]');
   if (!btn) return;
   await window.pingDoctor.toggleProtected(btn.dataset.ruleRemoveProt);
   renderRules();
 });
-
 el('blacklistList').addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-rule-remove-blk]');
   if (!btn) return;
@@ -698,6 +955,7 @@ window.addEventListener('resize', () => {
   if (latestSample && activeTab === 'monitor') drawChart(latestSample);
 });
 
+initSplitter();
 applyTranslations();
 window.pingDoctor.getSnapshot().then(snap => {
   if (snap) renderSample(snap);

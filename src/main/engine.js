@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const EventEmitter = require('events');
 const { NetworkAnalyzer, normalizeName } = require('./analyzer');
+const { collectDeepAudit, detectLocalAi, runAiDiagnosis } = require('./diagnostics');
 
 const DEFAULT_PROTECTED = [
   'discord', 'zoom', 'teams', 'ms-teams',
@@ -37,8 +38,18 @@ class PingDoctorEngine extends EventEmitter {
     this.proc = null;
     this.priorityMode = false;
     this.autoPriority = Boolean(options.autoPriority);
+    this.autoHeal = Boolean(options.autoHeal);
     this._manualOverride = false;
+    this._consecutiveSpikes = 0;
+    this._lastAutoHealAt = 0;
+    this.lastAutoHealNote = '';
     this.target = options.target || '1.1.1.1';
+    this.aiConfig = {
+      provider: 'gemini',
+      apiKey: '',
+      model: 'gemini-2.5-flash',
+      localUrl: 'http://127.0.0.1:11434'
+    };
     this.protectedApps = new Set((options.protectedApps || DEFAULT_PROTECTED).map(normalizeName));
     this.throttleBlacklist = new Set((options.throttleBlacklist || DEFAULT_BLACKLIST).map(normalizeName));
     this.throttledPids = new Map();
@@ -57,6 +68,10 @@ class PingDoctorEngine extends EventEmitter {
       const raw = JSON.parse(fs.readFileSync(this.configPath, 'utf8'));
       if (raw.target) this.target = String(raw.target);
       if (typeof raw.autoPriority === 'boolean') this.autoPriority = raw.autoPriority;
+      if (typeof raw.autoHeal === 'boolean') this.autoHeal = raw.autoHeal;
+      if (raw.aiConfig && typeof raw.aiConfig === 'object') {
+        this.aiConfig = { ...this.aiConfig, ...raw.aiConfig };
+      }
       if (Array.isArray(raw.protectedApps)) {
         this.protectedApps = new Set(raw.protectedApps.map(normalizeName).filter(Boolean));
       }
@@ -73,6 +88,8 @@ class PingDoctorEngine extends EventEmitter {
       fs.writeFileSync(this.configPath, JSON.stringify({
         target: this.target,
         autoPriority: this.autoPriority,
+        autoHeal: this.autoHeal,
+        aiConfig: this.aiConfig,
         protectedApps: Array.from(this.protectedApps),
         throttleBlacklist: Array.from(this.throttleBlacklist)
       }, null, 2), 'utf8');
@@ -82,9 +99,64 @@ class PingDoctorEngine extends EventEmitter {
   getRules() {
     return {
       autoPriority: this.autoPriority,
+      autoHeal: this.autoHeal,
       protectedApps: Array.from(this.protectedApps).sort(),
       throttleBlacklist: Array.from(this.throttleBlacklist).sort()
     };
+  }
+
+  setAutoHeal(enabled) {
+    this.autoHeal = Boolean(enabled);
+    this._saveConfig();
+    return this.getRules();
+  }
+
+  getAiConfig() {
+    return { ...this.aiConfig };
+  }
+
+  setAiConfig(cfg) {
+    if (cfg && typeof cfg === 'object') {
+      this.aiConfig = { ...this.aiConfig, ...cfg };
+      this._saveConfig();
+    }
+    return this.getAiConfig();
+  }
+
+  async runDeepAudit() {
+    return collectDeepAudit(this.lastSnapshot);
+  }
+
+  async detectLocalAi() {
+    return detectLocalAi(this.aiConfig.localUrl);
+  }
+
+  async diagnoseWithAi({ question, audit, lang }) {
+    return runAiDiagnosis({
+      ...this.aiConfig,
+      question,
+      audit,
+      snapshot: this.lastSnapshot,
+      lang
+    });
+  }
+
+  async applyFix(fixId) {
+    if (fixId === 'flush_dns') {
+      return this.flushDns();
+    }
+    if (fixId === 'pause_hogs_and_priority') {
+      const res = this.setPriorityMode(true);
+      if (this.lastSnapshot && this.lastSnapshot.topSuspect && !this.lastSnapshot.topSuspect.isSystemCritical) {
+        this.suspendProcess(this.lastSnapshot.topSuspect.pid, this.lastSnapshot.topSuspect.name);
+      }
+      return { ok: true, detail: `Priority ON (${res.throttledCount} paused)` };
+    }
+    if (fixId === 'restore_all') {
+      this.setPriorityMode(false);
+      return { ok: true, detail: 'All processes restored' };
+    }
+    return { ok: false, detail: 'Unknown fix' };
   }
 
   setAutoPriority(enabled) {
@@ -146,8 +218,30 @@ class PingDoctorEngine extends EventEmitter {
               }
             }
 
+            if (this.autoHeal) {
+              if (analyzed.status === 'spike' || analyzed.status === 'offline') {
+                this._consecutiveSpikes++;
+                if (this._consecutiveSpikes >= 2 && (Date.now() - this._lastAutoHealAt > 12000)) {
+                  this._lastAutoHealAt = Date.now();
+                  if (!this.priorityMode) {
+                    this.setPriorityMode(true, true);
+                  }
+                  if (analyzed.topSuspect && !analyzed.topSuspect.suspended && !analyzed.topSuspect.isSystemCritical) {
+                    this.suspendProcess(analyzed.topSuspect.pid, analyzed.topSuspect.name);
+                    this.lastAutoHealNote = `Auto-Heal: ${analyzed.topSuspect.name} + Modo Prioridad`;
+                  } else {
+                    this.lastAutoHealNote = 'Auto-Heal: Modo Prioridad activado';
+                  }
+                }
+              } else {
+                this._consecutiveSpikes = 0;
+              }
+            }
+
             analyzed.priorityMode = this.priorityMode;
             analyzed.autoPriority = this.autoPriority;
+            analyzed.autoHeal = this.autoHeal;
+            analyzed.autoHealNote = this.lastAutoHealNote;
             analyzed.throttledPids = Array.from(this.throttledPids.keys());
             analyzed.boostedPids = Array.from(this.boostedPids);
             analyzed.protectedApps = Array.from(this.protectedApps);
@@ -176,6 +270,13 @@ class PingDoctorEngine extends EventEmitter {
 
     if (this.target !== '1.1.1.1') {
       this.setTarget(this.target);
+    }
+    this._syncProtectedWithAgent();
+  }
+
+  _syncProtectedWithAgent() {
+    if (this.protectedApps.size > 0) {
+      this.sendCommand(`PROTECTED ${Array.from(this.protectedApps).join(',')}`);
     }
   }
 
@@ -218,6 +319,7 @@ class PingDoctorEngine extends EventEmitter {
       this.throttleBlacklist.delete(norm);
     }
     this._saveConfig();
+    this._syncProtectedWithAgent();
     return Array.from(this.protectedApps);
   }
 

@@ -133,3 +133,30 @@ test('NetworkAnalyzer does not falsely blame low-traffic process on single timeo
   assert.equal(singleDrop.causeCode, 'single_timeout');
   assert.equal(singleDrop.topSuspect, null);
 });
+
+test('NetworkAnalyzer tracks session maxPingMs and activeApp maxLatencyMs', () => {
+  const analyzer = new NetworkAnalyzer(60);
+  analyzer.ingest({
+    ts: 1000,
+    pingMs: 12,
+    gatewayPingMs: 1,
+    activeApp: { pid: 55, name: 'FortniteClient-Win64-Shipping', remote: '18.192.1.1:443', latencyMs: 28, method: 'TCP' }
+  });
+  const s2 = analyzer.ingest({
+    ts: 2000,
+    pingMs: 44,
+    gatewayPingMs: 1,
+    activeApp: { pid: 55, name: 'FortniteClient-Win64-Shipping', remote: '18.192.1.1:443', latencyMs: 63, method: 'TCP' }
+  });
+  const s3 = analyzer.ingest({
+    ts: 3000,
+    pingMs: 14,
+    gatewayPingMs: 1,
+    activeApp: { pid: 55, name: 'FortniteClient-Win64-Shipping', remote: '18.192.1.1:443', latencyMs: 24, method: 'TCP' }
+  });
+
+  assert.equal(s2.maxPingMs, 44);
+  assert.equal(s3.maxPingMs, 44);
+  assert.equal(s3.activeApp.latencyMs, 24);
+  assert.equal(s3.activeApp.maxLatencyMs, 63);
+});

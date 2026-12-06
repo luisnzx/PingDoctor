@@ -9,18 +9,19 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Editorial Top Bar -->
+    <!-- Monochrome Developer Header -->
     <header class="topbar">
       <div class="brand">
         <img src="../../assets/logo.png" alt="PingDoctor" class="brand-logo" />
         <div>
           <h1 class="brand-title">PingDoctor</h1>
-          <span class="brand-sub" id="nicLabel">Detectando adaptador...</span>
+          <span class="brand-sub mono" id="nicLabel">Detectando adaptador...</span>
         </div>
       </div>
 
       <nav class="tabs" role="tablist">
         <button class="tab-btn active" data-tab="monitor" id="tabMonitor">Monitor</button>
+        <button class="tab-btn" data-tab="diagnostics" id="tabDiagnostics">Diagnóstico</button>
         <button class="tab-btn" data-tab="incidents" id="tabIncidents">
           Picos <span class="tab-count" id="incidentCount">0</span>
         </button>
@@ -38,21 +39,36 @@
       </div>
     </header>
 
-    <!-- Tab 1: 2-Column Instrument Monitor -->
+    <!-- Tab 1: Monitor -->
     <main class="tab-panel active" id="panelMonitor">
       <div class="workspace-grid">
-        <!-- Left Column: Live Pulse, Diagnosis, Chart & Priority Control -->
+        <!-- Left Column -->
         <aside class="pulse-col">
           <section class="pane hero-pane">
             <div class="hero-top">
-              <span class="tele-label" id="lblInternetPing">PING INTERNET</span>
-              <span class="status-badge healthy" id="statusBadge">ESTABLE</span>
+              <span class="tele-label" id="lblInternetPing">LATENCIA INTERNET</span>
+              <span class="status-tag healthy mono" id="statusBadge">ESTABLE</span>
             </div>
+
             <div class="hero-ping-row">
               <span class="hero-ping mono" id="valPing">--</span>
-              <span class="hero-unit">ms</span>
+              <span class="hero-unit mono">ms</span>
+              <span class="hero-max mono" id="valMaxPing">Máx -- ms</span>
             </div>
             <div class="hero-sub mono" id="subPing">Base -- ms · P95 -- ms</div>
+
+            <!-- Active Game / Call Latency Widget -->
+            <div class="game-box" id="gameLatencyBox">
+              <div class="game-head">
+                <span class="tele-label" id="lblActiveGame">JUEGO / LLAMADA</span>
+                <span class="mono game-method" id="gameMethod">—</span>
+              </div>
+              <div class="game-row">
+                <span class="game-name" id="gameName">Sin juego o llamada activa</span>
+                <span class="mono game-ms" id="gameMs">-- ms</span>
+              </div>
+              <div class="game-meta mono" id="gameMeta">Máx sesión: -- ms</div>
+            </div>
 
             <div class="diag-box healthy" id="diagnosisBanner">
               <span class="diag-code mono" id="diagnosisTag">OK</span>
@@ -60,15 +76,20 @@
               <div class="diag-actions" id="diagnosisActions"></div>
             </div>
 
-            <button id="priorityToggle" class="prio-btn-wide" aria-pressed="false">
-              <span class="prio-led"></span>
-              <span id="priorityLabel">Modo Prioridad</span>
-            </button>
+            <div class="priority-controls">
+              <button id="priorityToggle" class="prio-btn-wide" aria-pressed="false">
+                <span id="priorityLabel">Modo Prioridad</span>
+              </button>
+              <label class="chk-label autoheal-chk">
+                <input type="checkbox" id="autoHealInlineChk" />
+                <span id="lblAutoHealInline">Auto-resolver si sube latencia</span>
+              </label>
+            </div>
           </section>
 
           <section class="pane stats-pane">
             <div class="stat-row">
-              <span class="stat-k" id="lblRouterPing">ROUTER / WI-FI</span>
+              <span class="stat-k" id="lblRouterPing">ROUTER / PUERTA</span>
               <span class="stat-v mono"><strong id="valGateway">--</strong> ms · <span id="subGateway" class="text-dim">--</span></span>
             </div>
             <div class="stat-row">
@@ -76,7 +97,7 @@
               <span class="stat-v mono"><strong id="valJitter">--</strong> ms · <span id="subLoss" class="text-dim">0% (60s)</span></span>
             </div>
             <div class="stat-row">
-              <span class="stat-k" id="lblBandwidth">TRÁFICO RED</span>
+              <span class="stat-k" id="lblBandwidth">TRÁFICO EQUIPO</span>
               <span class="stat-v mono">↓ <strong id="valRx">--</strong> <span id="valRxUnit">KB/s</span> · <span id="subTx" class="text-dim">--</span></span>
             </div>
           </section>
@@ -85,11 +106,11 @@
             <div class="pane-head">
               <div>
                 <h2 class="pane-title" id="lblChartTitle">Latencia en vivo (60s)</h2>
-                <span class="pane-sub" id="chartHoverInfo">Pasa el ratón para inspeccionar</span>
+                <span class="pane-sub mono" id="chartHoverInfo">Pasa el ratón para inspeccionar</span>
               </div>
-              <div class="legend">
+              <div class="legend mono">
                 <span class="legend-item"><i class="swatch swatch-net"></i><span id="legNet">Net</span></span>
-                <span class="legend-item"><i class="swatch swatch-gw"></i><span id="legGw">Router</span></span>
+                <span class="legend-item"><i class="swatch swatch-gw"></i><span id="legGw">Gw</span></span>
                 <span class="legend-item"><i class="swatch swatch-base"></i><span id="legBase">Base</span></span>
               </div>
             </div>
@@ -99,13 +120,13 @@
           </section>
         </aside>
 
-        <!-- Right Column: Process Table + Bottom Inspector -->
-        <section class="procs-col">
+        <!-- Right Column: Table + Draggable Bottom Inspector -->
+        <section class="procs-col" id="procsCol">
           <div class="pane table-pane">
             <div class="pane-head">
               <div>
                 <h2 class="pane-title" id="lblProcTitle">Procesos con red activa</h2>
-                <span class="pane-sub" id="procSummary">--</span>
+                <span class="pane-sub mono" id="procSummary">--</span>
               </div>
               <div class="table-controls">
                 <input type="text" id="procFilter" class="ctrl-input" placeholder="Filtrar..." />
@@ -132,9 +153,15 @@
             </div>
           </div>
 
+          <!-- Draggable Horizontal Splitter -->
+          <div class="split-resizer" id="inspectorResizer" title="Arrastra arriba o abajo para ajustar altura">
+            <span class="resizer-grip"></span>
+          </div>
+
           <div class="pane inspector-pane" id="inspectorPane">
-            <div class="pane-head">
+            <div class="pane-head insp-head">
               <h2 class="pane-title" id="lblInspectorTitle">Inspector de proceso</h2>
+              <button class="ctrl-btn ctrl-btn-xs" id="toggleInspectorBtn">—</button>
             </div>
             <div class="inspector-body" id="inspectorBody">
               <p class="inspector-empty" id="lblInspectorEmpty">Selecciona un proceso de la tabla para ver su ruta, sockets y controles.</p>
@@ -144,7 +171,59 @@
       </div>
     </main>
 
-    <!-- Tab 2: Incidents -->
+    <!-- Tab 2: Deep Diagnostics, Auto-Resolver & AI -->
+    <main class="tab-panel" id="panelDiagnostics">
+      <div class="diag-layout">
+        <section class="pane full-pane">
+          <div class="pane-head">
+            <div>
+              <h2 class="pane-title" id="lblDeepAuditTitle">Auditoría de Sistema, Ethernet y Router</h2>
+              <span class="pane-sub" id="lblDeepAuditSub">Inspecciona enlace físico, errores NIC, saltos del router, DNS, servicios y archivo hosts</span>
+            </div>
+            <div class="table-controls">
+              <button class="ctrl-btn ctrl-btn-accent" id="runAuditBtn">Diagnosticar sistema y red</button>
+              <button class="ctrl-btn" id="autoFixAllBtn">Resolver problemas seguros</button>
+            </div>
+          </div>
+
+          <div class="audit-scroll" id="auditResults">
+            <p class="inspector-empty" id="lblAuditEmpty">Pulsa "Diagnosticar sistema y red" para analizar adaptador Ethernet/Wi-Fi, saltos al router, DNS, servicios y procesos.</p>
+          </div>
+        </section>
+
+        <section class="pane full-pane">
+          <div class="pane-head">
+            <div>
+              <h2 class="pane-title" id="lblAiTitle">Diagnóstico asistido por IA (Gemini / Local)</h2>
+              <span class="pane-sub" id="lblAiSub">Envía telemetría real de Ethernet, tráfico del router, archivos y procesos para diagnóstico experto</span>
+            </div>
+            <button class="ctrl-btn ctrl-btn-sm" id="detectOllamaBtn">Detectar Ollama local</button>
+          </div>
+
+          <div class="ai-config-grid">
+            <select id="aiProviderSelect" class="ctrl-select">
+              <option value="gemini">Google Gemini API</option>
+              <option value="ollama">Ollama Local</option>
+            </select>
+            <input type="password" id="aiApiKeyInput" class="ctrl-input" placeholder="Gemini API Key (AIza...)" />
+            <input type="text" id="aiModelInput" class="ctrl-input mono" placeholder="gemini-2.5-flash" />
+            <input type="text" id="aiLocalUrlInput" class="ctrl-input mono" placeholder="http://127.0.0.1:11434" />
+          </div>
+
+          <div class="rule-add-row">
+            <input type="text" id="aiQuestionInput" class="ctrl-input flex-1" placeholder="Ej: ¿Por qué me va a 100 Mbps o tengo picos en el juego?" />
+            <button class="ctrl-btn ctrl-btn-accent" id="askAiBtn">Analizar con IA</button>
+          </div>
+
+          <div class="ai-output-box" id="aiOutputBox">
+            <p class="inspector-empty" id="lblAiEmpty">Configura Gemini (con tu API key) o usa Ollama local para analizar tus datos reales de sistema, Ethernet y router.</p>
+          </div>
+          <div class="ai-fixes-row" id="aiFixesRow"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Tab 3: Incidents -->
     <main class="tab-panel" id="panelIncidents">
       <section class="pane full-pane">
         <div class="pane-head">
@@ -172,14 +251,14 @@
       </section>
     </main>
 
-    <!-- Tab 3: Rules -->
+    <!-- Tab 4: Rules -->
     <main class="tab-panel" id="panelRules">
       <div class="rules-grid">
         <section class="pane full-pane">
           <div class="pane-head">
             <div>
               <h2 class="pane-title" id="lblProtectedTitle">Apps protegidas (Prioridad Alta)</h2>
-              <span class="pane-sub" id="lblProtectedSub">Nunca se pausan y reciben prioridad cuando el Modo Prioridad está activo</span>
+              <span class="pane-sub" id="lblProtectedSub">Nunca se pausan y reciben prioridad en Modo Prioridad</span>
             </div>
             <label class="chk-label">
               <input type="checkbox" id="autoPriorityChk" />
@@ -197,7 +276,7 @@
           <div class="pane-head">
             <div>
               <h2 class="pane-title" id="lblBlacklistTitle">Apps pausables en Modo Prioridad</h2>
-              <span class="pane-sub" id="lblBlacklistSub">Se pausan al activar Modo Prioridad y se reanudan automáticamente al salir</span>
+              <span class="pane-sub" id="lblBlacklistSub">Se pausan al activar Modo Prioridad y se reanudan al salir</span>
             </div>
           </div>
           <div class="rule-add-row">

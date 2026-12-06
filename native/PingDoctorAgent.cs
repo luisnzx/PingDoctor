@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -65,8 +66,13 @@ namespace PingDoctorAgent
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool CloseHandle(IntPtr hObject);
 
+        [DllImport("user32.dll")]
+        static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
         const uint PROCESS_SUSPEND_RESUME = 0x0800;
-        const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
         const int AF_INET = 2;
         const int TCP_TABLE_OWNER_PID_ALL = 5;
         const int UDP_TABLE_OWNER_PID = 1;
@@ -76,6 +82,13 @@ namespace PingDoctorAgent
         static readonly object _lock = new object();
         static readonly HashSet<int> _suspendedPids = new HashSet<int>();
         static readonly Dictionary<int, ProcessPriorityClass> _originalPriorities = new Dictionary<int, ProcessPriorityClass>();
+        static HashSet<string> _trackedGames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "valorant-win64-shipping", "fortniteclient-win64-shipping", "cs2", "csgo",
+            "r5apex_dx12", "r5apex", "overwatch", "league of legends", "dota2",
+            "rocketleague", "cod", "bf2042", "pubg", "escapefromtarkov", "minecraft",
+            "javaw", "gta5", "fifa23", "fc24", "fc25", "fc26", "discord", "zoom", "teams", "ms-teams"
+        };
 
         static Dictionary<int, ulong> _prevOtherBytes = new Dictionary<int, ulong>();
         static Dictionary<int, ulong> _prevRwBytes = new Dictionary<int, ulong>();
@@ -84,6 +97,7 @@ namespace PingDoctorAgent
         static DateTime _prevSampleTime = DateTime.UtcNow;
         static readonly Ping _netPing = new Ping();
         static readonly Ping _gwPing = new Ping();
+        static readonly Ping _gamePing = new Ping();
 
         static void Main(string[] args)
         {
@@ -135,6 +149,18 @@ namespace PingDoctorAgent
                     else if (cmd == "TARGET" && parts.Length >= 2)
                     {
                         _pingTarget = parts[1];
+                    }
+                    else if (cmd == "PROTECTED" && parts.Length >= 2)
+                    {
+                        var names = line.Substring(9).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                        lock (_lock)
+                        {
+                            foreach (var n in names)
+                            {
+                                string clean = n.Trim().ToLowerInvariant();
+                                if (!string.IsNullOrEmpty(clean)) _trackedGames.Add(clean);
+                            }
+                        }
                     }
                     else if (cmd == "SUSPEND" && parts.Length >= 2)
                     {
@@ -287,13 +313,27 @@ namespace PingDoctorAgent
             }
         }
 
+        static int GetForegroundPid()
+        {
+            try
+            {
+                IntPtr hwnd = GetForegroundWindow();
+                if (hwnd == IntPtr.Zero) return -1;
+                uint pid;
+                GetWindowThreadProcessId(hwnd, out pid);
+                return (int)pid;
+            }
+            catch { return -1; }
+        }
+
         static string CollectSample()
         {
             var now = DateTime.UtcNow;
             double dt = Math.Max(0.25, (now - _prevSampleTime).TotalSeconds);
             _prevSampleTime = now;
 
-            // 1. Active NIC + Gateway detection
+            int fgPid = GetForegroundPid();
+
             string nicName = "Unknown";
             string nicType = "Unknown";
             string gatewayIp = "";
@@ -332,11 +372,9 @@ namespace PingDoctorAgent
             _prevNicRx = totalRx;
             _prevNicTx = totalTx;
 
-            // 2. Ping primary target + gateway (reusing Ping instances)
             int internetPingMs = PingHost(_netPing, _pingTarget, 1100, true);
             int gatewayPingMs = !string.IsNullOrEmpty(gatewayIp) ? PingHost(_gwPing, gatewayIp, 450, false) : -1;
 
-            // 3. Per-PID TCP & UDP sockets
             var pidTcpOutbound = new Dictionary<int, int>();
             var pidTcpTotal = new Dictionary<int, int>();
             var pidRemoteHosts = new Dictionary<int, string>();
@@ -348,7 +386,6 @@ namespace PingDoctorAgent
             var allNetworkPids = new HashSet<int>(pidTcpTotal.Keys);
             foreach (var k in pidUdpCount.Keys) allNetworkPids.Add(k);
 
-            // 4. Process details + IO counters
             var procItems = new List<ProcNetInfo>();
             var nextOther = new Dictionary<int, ulong>();
             var nextRw = new Dictionary<int, ulong>();
@@ -411,7 +448,8 @@ namespace PingDoctorAgent
                             SampleRemote = remote,
                             Suspended = isSuspended,
                             Priority = priority,
-                            HasWindow = proc.MainWindowHandle != IntPtr.Zero
+                            HasWindow = proc.MainWindowHandle != IntPtr.Zero,
+                            IsForeground = (pid == fgPid)
                         });
                     }
                 }
@@ -421,9 +459,60 @@ namespace PingDoctorAgent
             _prevOtherBytes = nextOther;
             _prevRwBytes = nextRw;
 
+            // Detect active game or voice call app with remote endpoint and measure direct latency
+            ProcNetInfo activeGame = null;
+            lock (_lock)
+            {
+                activeGame = procItems
+                    .Where(p => _trackedGames.Contains(p.Name.ToLowerInvariant()) && (p.TcpOutbound > 0 || p.UdpTotal > 0))
+                    .OrderByDescending(p => p.IsForeground ? 1000 : 0)
+                    .ThenByDescending(p => p.UdpTotal * 10 + p.TcpOutbound * 5 + p.OtherKbps)
+                    .FirstOrDefault();
+
+                if (activeGame == null && fgPid > 0)
+                {
+                    var fg = procItems.FirstOrDefault(p => p.Pid == fgPid && p.TcpOutbound > 0 && !string.IsNullOrEmpty(p.SampleRemote));
+                    if (fg != null && fg.UdpTotal > 0)
+                    {
+                        activeGame = fg;
+                    }
+                }
+            }
+
+            int gameLatencyMs = -1;
+            string gameMethod = "";
+            string gameRemote = "";
+            if (activeGame != null)
+            {
+                gameRemote = activeGame.SampleRemote ?? "";
+                if (!string.IsNullOrEmpty(gameRemote))
+                {
+                    var hp = gameRemote.Split(':');
+                    string host = hp[0];
+                    int port = 443;
+                    if (hp.Length > 1) int.TryParse(hp[1], out port);
+
+                    gameLatencyMs = PingHost(_gamePing, host, 350, false);
+                    if (gameLatencyMs >= 0)
+                    {
+                        gameMethod = "ICMP";
+                    }
+                    else if (port > 0)
+                    {
+                        gameLatencyMs = TcpConnectRtt(host, port, 400);
+                        if (gameLatencyMs >= 0) gameMethod = "TCP";
+                    }
+                }
+                if (gameLatencyMs < 0 && internetPingMs >= 0)
+                {
+                    gameLatencyMs = internetPingMs;
+                    gameMethod = "EST";
+                }
+            }
+
             var topProcs = procItems
                 .OrderByDescending(p => p.OtherKbps + (p.IoKbps * 0.25) + (p.TcpOutbound * 4.0))
-                .Take(25)
+                .Take(28)
                 .ToList();
 
             var sb = new StringBuilder();
@@ -437,8 +526,23 @@ namespace PingDoctorAgent
             sb.Append("\"nicName\":\"").Append(EscapeJson(nicName)).Append("\",");
             sb.Append("\"nicType\":\"").Append(EscapeJson(nicType)).Append("\",");
             sb.Append("\"linkSpeedMbps\":").Append(linkSpeedMbps).Append(",");
-            sb.Append("\"rxKbps\":").Append(Math.Round(rxKbps, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(",");
-            sb.Append("\"txKbps\":").Append(Math.Round(txKbps, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(",");
+            sb.Append("\"rxKbps\":").Append(Math.Round(rxKbps, 1).ToString(CultureInfo.InvariantCulture)).Append(",");
+            sb.Append("\"txKbps\":").Append(Math.Round(txKbps, 1).ToString(CultureInfo.InvariantCulture)).Append(",");
+            if (activeGame != null)
+            {
+                sb.Append("\"activeApp\":{");
+                sb.Append("\"pid\":").Append(activeGame.Pid).Append(",");
+                sb.Append("\"name\":\"").Append(EscapeJson(activeGame.Name)).Append("\",");
+                sb.Append("\"remote\":\"").Append(EscapeJson(gameRemote)).Append("\",");
+                sb.Append("\"latencyMs\":").Append(gameLatencyMs).Append(",");
+                sb.Append("\"method\":\"").Append(EscapeJson(gameMethod)).Append("\",");
+                sb.Append("\"isForeground\":").Append(activeGame.IsForeground ? "true" : "false");
+                sb.Append("},");
+            }
+            else
+            {
+                sb.Append("\"activeApp\":null,");
+            }
             sb.Append("\"processes\":[");
             for (int i = 0; i < topProcs.Count; i++)
             {
@@ -451,12 +555,13 @@ namespace PingDoctorAgent
                 sb.Append("\"tcpOutbound\":").Append(p.TcpOutbound).Append(",");
                 sb.Append("\"tcpTotal\":").Append(p.TcpTotal).Append(",");
                 sb.Append("\"udpTotal\":").Append(p.UdpTotal).Append(",");
-                sb.Append("\"otherKbps\":").Append(p.OtherKbps.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(",");
-                sb.Append("\"ioKbps\":").Append(p.IoKbps.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(",");
+                sb.Append("\"otherKbps\":").Append(p.OtherKbps.ToString(CultureInfo.InvariantCulture)).Append(",");
+                sb.Append("\"ioKbps\":").Append(p.IoKbps.ToString(CultureInfo.InvariantCulture)).Append(",");
                 sb.Append("\"remote\":\"").Append(EscapeJson(p.SampleRemote)).Append("\",");
                 sb.Append("\"suspended\":").Append(p.Suspended ? "true" : "false").Append(",");
                 sb.Append("\"priority\":\"").Append(EscapeJson(p.Priority)).Append("\",");
-                sb.Append("\"hasWindow\":").Append(p.HasWindow ? "true" : "false");
+                sb.Append("\"hasWindow\":").Append(p.HasWindow ? "true" : "false").Append(",");
+                sb.Append("\"isForeground\":").Append(p.IsForeground ? "true" : "false");
                 sb.Append("}");
             }
             sb.Append("]}");
@@ -480,6 +585,24 @@ namespace PingDoctorAgent
             return -1;
         }
 
+        static int TcpConnectRtt(string host, int port, int timeoutMs)
+        {
+            try
+            {
+                var sw = Stopwatch.StartNew();
+                using (var client = new TcpClient())
+                {
+                    var ar = client.BeginConnect(host, port, null, null);
+                    bool signaled = ar.AsyncWaitHandle.WaitOne(timeoutMs, false);
+                    if (!signaled) return -1;
+                    try { client.EndConnect(ar); } catch { return -1; }
+                    sw.Stop();
+                    return (int)Math.Max(1, sw.ElapsedMilliseconds);
+                }
+            }
+            catch { return -1; }
+        }
+
         static void GetTcpCounts(Dictionary<int, int> outbound, Dictionary<int, int> total, Dictionary<int, string> sampleRemote)
         {
             int buffSize = 0;
@@ -500,7 +623,6 @@ namespace PingDoctorAgent
                         int pid = row.owningPid;
                         total[pid] = total.ContainsKey(pid) ? total[pid] + 1 : 1;
 
-                        // State 5 = ESTABLISHED, ignore loopback 127.0.0.1 (0x0100007F)
                         if (row.state == 5 && row.remoteAddr != 0 && row.remoteAddr != 0x0100007F)
                         {
                             outbound[pid] = outbound.ContainsKey(pid) ? outbound[pid] + 1 : 1;
@@ -570,6 +692,7 @@ namespace PingDoctorAgent
             public bool Suspended;
             public string Priority;
             public bool HasWindow;
+            public bool IsForeground;
         }
     }
 }

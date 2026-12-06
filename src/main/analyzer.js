@@ -65,6 +65,9 @@ class NetworkAnalyzer {
     this.history = [];
     this.incidents = [];
     this._lastSpikeAt = 0;
+    this.sessionMaxPingMs = -1;
+    this.sessionMinPingMs = -1;
+    this.activeAppMaxByName = new Map();
   }
 
   ingest(sample, options = {}) {
@@ -82,6 +85,30 @@ class NetworkAnalyzer {
     this.history.push(entry);
     if (this.history.length > this.maxHistory) {
       this.history.shift();
+    }
+
+    if (entry.pingMs >= 0) {
+      if (this.sessionMaxPingMs < 0 || entry.pingMs > this.sessionMaxPingMs) {
+        this.sessionMaxPingMs = entry.pingMs;
+      }
+      if (this.sessionMinPingMs < 0 || entry.pingMs < this.sessionMinPingMs) {
+        this.sessionMinPingMs = entry.pingMs;
+      }
+    }
+
+    let activeApp = sample.activeApp || null;
+    if (activeApp && activeApp.name) {
+      const appKey = normalizeName(activeApp.name);
+      const lat = typeof activeApp.latencyMs === 'number' ? activeApp.latencyMs : -1;
+      const prevMax = this.activeAppMaxByName.has(appKey) ? this.activeAppMaxByName.get(appKey) : -1;
+      const nextMax = lat >= 0 ? Math.max(prevMax, lat) : prevMax;
+      if (nextMax >= 0) {
+        this.activeAppMaxByName.set(appKey, nextMax);
+      }
+      activeApp = {
+        ...activeApp,
+        maxLatencyMs: nextMax
+      };
     }
 
     const validPings = this.history.filter(h => h.pingMs >= 0).map(h => h.pingMs);
@@ -219,6 +246,8 @@ class NetworkAnalyzer {
       baselinePingMs,
       avgPingMs,
       p95PingMs,
+      maxPingMs: this.sessionMaxPingMs,
+      minPingMs: this.sessionMinPingMs,
       jitterMs,
       packetLossPct,
       gatewayIp: sample.gatewayIp || '',
@@ -229,6 +258,7 @@ class NetworkAnalyzer {
       linkSpeedMbps: sample.linkSpeedMbps || 0,
       rxKbps: entry.rxKbps,
       txKbps: entry.txKbps,
+      activeApp,
       status,
       causeCode,
       causeDetail,
