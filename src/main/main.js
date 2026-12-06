@@ -10,16 +10,26 @@ let tray = null;
 let engine = null;
 let isQuitting = false;
 
-function resolveIconPath() {
-  const devIcon = path.join(__dirname, '..', '..', 'assets', 'icon.ico');
-  if (fs.existsSync(devIcon)) return devIcon;
+function resolveAssetPath(filename) {
+  const devPath = path.join(__dirname, '..', '..', 'assets', filename);
+  if (fs.existsSync(devPath)) return devPath;
+  if (process.resourcesPath) {
+    const resPath = path.join(process.resourcesPath, 'assets', filename);
+    if (fs.existsSync(resPath)) return resPath;
+  }
   return undefined;
 }
 
 function createTrayIcon() {
-  const pngPath = path.join(__dirname, '..', '..', 'assets', 'logo.png');
-  if (fs.existsSync(pngPath)) {
-    return nativeImage.createFromPath(pngPath).resize({ width: 16, height: 16 });
+  const icoPath = resolveAssetPath('icon.ico');
+  if (icoPath) {
+    const img = nativeImage.createFromPath(icoPath);
+    if (!img.isEmpty()) return img.resize({ width: 16, height: 16 });
+  }
+  const pngPath = resolveAssetPath('logo.png');
+  if (pngPath) {
+    const img = nativeImage.createFromPath(pngPath);
+    if (!img.isEmpty()) return img.resize({ width: 16, height: 16 });
   }
   const size = 16;
   const buf = Buffer.alloc(size * size * 4);
@@ -39,13 +49,13 @@ function createTrayIcon() {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1180,
+    width: 1200,
     height: 780,
     minWidth: 960,
     minHeight: 640,
-    backgroundColor: '#0D0E11',
+    backgroundColor: '#0F0F0E',
     title: 'PingDoctor',
-    icon: resolveIconPath(),
+    icon: resolveAssetPath('icon.ico'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -136,27 +146,40 @@ function setupIpc() {
   ipcMain.handle('engine:flushDns', () => engine ? engine.flushDns() : { ok: false, output: '' });
 }
 
-app.whenReady().then(() => {
-  setupIpc();
-  createWindow();
-  setupTray();
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
 
-  const configPath = path.join(app.getPath('userData'), 'pingdoctor-config.json');
-  engine = new PingDoctorEngine({ configPath });
-  engine.on('sample', (sample) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('telemetry:sample', sample);
-    }
-    if (tray) {
-      const pingText = sample.pingMs >= 0 ? `${sample.pingMs} ms` : 'Timeout';
-      tray.setToolTip(`PingDoctor · ${pingText} (${sample.target})`);
-    }
+  app.whenReady().then(() => {
+    setupIpc();
+    createWindow();
+    setupTray();
+
+    const configPath = path.join(app.getPath('userData'), 'pingdoctor-config.json');
+    engine = new PingDoctorEngine({ configPath });
+    engine.on('sample', (sample) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('telemetry:sample', sample);
+      }
+      if (tray) {
+        const pingText = sample.pingMs >= 0 ? `${sample.pingMs} ms` : 'Timeout';
+        tray.setToolTip(`PingDoctor · ${pingText} (${sample.target})`);
+      }
+    });
+    engine.on('error', (err) => {
+      console.error('[PingDoctorEngine]', err);
+    });
+    engine.start();
   });
-  engine.on('error', (err) => {
-    console.error('[PingDoctorEngine]', err);
-  });
-  engine.start();
-});
+}
 
 app.on('before-quit', () => {
   isQuitting = true;

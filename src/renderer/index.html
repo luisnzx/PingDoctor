@@ -9,15 +9,12 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Header Bar -->
+    <!-- Editorial Top Bar -->
     <header class="topbar">
       <div class="brand">
         <img src="../../assets/logo.png" alt="PingDoctor" class="brand-logo" />
-        <div class="brand-meta">
-          <div class="brand-row">
-            <h1 class="brand-title">PingDoctor</h1>
-            <span class="status-badge healthy" id="statusBadge">ESTABLE</span>
-          </div>
+        <div>
+          <h1 class="brand-title">PingDoctor</h1>
           <span class="brand-sub" id="nicLabel">Detectando adaptador...</span>
         </div>
       </div>
@@ -38,120 +35,112 @@
         </select>
         <button id="flushDnsBtn" class="ctrl-btn">Flush DNS</button>
         <button id="langBtn" class="ctrl-btn">ES</button>
-        <button id="priorityToggle" class="prio-btn" aria-pressed="false">
-          <span class="prio-led"></span>
-          <span id="priorityLabel">Modo Prioridad</span>
-        </button>
       </div>
     </header>
 
-    <!-- Diagnosis Strip -->
-    <section class="diag-strip healthy" id="diagnosisBanner">
-      <div class="diag-left">
-        <span class="diag-code mono" id="diagnosisTag">OK</span>
-        <p class="diag-text" id="diagnosisText">Midiendo latencia base y procesos activos...</p>
-      </div>
-      <div class="diag-actions" id="diagnosisActions"></div>
-    </section>
-
-    <!-- Unified 4-Cell Telemetry Bar -->
-    <section class="telemetry-strip">
-      <div class="tele-cell">
-        <span class="tele-label" id="lblInternetPing">PING INTERNET</span>
-        <div class="tele-val-row">
-          <span class="tele-val" id="valPing">--</span>
-          <span class="tele-unit">ms</span>
-        </div>
-        <span class="tele-sub" id="subPing">Base -- ms · P95 -- ms</span>
-      </div>
-
-      <div class="tele-cell">
-        <span class="tele-label" id="lblRouterPing">ROUTER / WI-FI</span>
-        <div class="tele-val-row">
-          <span class="tele-val" id="valGateway">--</span>
-          <span class="tele-unit">ms</span>
-        </div>
-        <span class="tele-sub" id="subGateway">--</span>
-      </div>
-
-      <div class="tele-cell">
-        <span class="tele-label" id="lblJitter">JITTER / PÉRDIDA</span>
-        <div class="tele-val-row">
-          <span class="tele-val" id="valJitter">--</span>
-          <span class="tele-unit">ms</span>
-        </div>
-        <span class="tele-sub" id="subLoss">0% (60s)</span>
-      </div>
-
-      <div class="tele-cell">
-        <span class="tele-label" id="lblBandwidth">TRÁFICO RED</span>
-        <div class="tele-val-row">
-          <span class="tele-val" id="valRx">--</span>
-          <span class="tele-unit" id="valRxUnit">KB/s</span>
-        </div>
-        <span class="tele-sub" id="subTx">Subida: -- KB/s</span>
-      </div>
-    </section>
-
-    <!-- Tab 1: Monitor -->
+    <!-- Tab 1: 2-Column Instrument Monitor -->
     <main class="tab-panel active" id="panelMonitor">
-      <section class="pane chart-pane">
-        <div class="pane-head">
-          <div>
-            <h2 class="pane-title" id="lblChartTitle">Latencia en vivo (60s)</h2>
-            <span class="pane-sub" id="chartHoverInfo">Pasa el ratón por la gráfica para inspeccionar</span>
-          </div>
-          <div class="legend">
-            <span class="legend-item"><i class="swatch swatch-net"></i><span id="legNet">Internet</span></span>
-            <span class="legend-item"><i class="swatch swatch-gw"></i><span id="legGw">Router</span></span>
-            <span class="legend-item"><i class="swatch swatch-base"></i><span id="legBase">Base</span></span>
-          </div>
-        </div>
-        <div class="chart-wrap">
-          <canvas id="latencyCanvas"></canvas>
-        </div>
-      </section>
-
-      <div class="monitor-split">
-        <section class="pane table-pane">
-          <div class="pane-head">
-            <div>
-              <h2 class="pane-title" id="lblProcTitle">Procesos con red activa</h2>
-              <span class="pane-sub" id="procSummary">--</span>
+      <div class="workspace-grid">
+        <!-- Left Column: Live Pulse, Diagnosis, Chart & Priority Control -->
+        <aside class="pulse-col">
+          <section class="pane hero-pane">
+            <div class="hero-top">
+              <span class="tele-label" id="lblInternetPing">PING INTERNET</span>
+              <span class="status-badge healthy" id="statusBadge">ESTABLE</span>
             </div>
-            <div class="table-controls">
-              <input type="text" id="procFilter" class="ctrl-input" placeholder="Filtrar..." />
-              <label class="chk-label">
-                <input type="checkbox" id="hideSystemChk" checked />
-                <span id="lblHideSystem">Ocultar sistema</span>
-              </label>
+            <div class="hero-ping-row">
+              <span class="hero-ping mono" id="valPing">--</span>
+              <span class="hero-unit">ms</span>
+            </div>
+            <div class="hero-sub mono" id="subPing">Base -- ms · P95 -- ms</div>
+
+            <div class="diag-box healthy" id="diagnosisBanner">
+              <span class="diag-code mono" id="diagnosisTag">OK</span>
+              <p class="diag-text" id="diagnosisText">Midiendo latencia base y procesos activos...</p>
+              <div class="diag-actions" id="diagnosisActions"></div>
+            </div>
+
+            <button id="priorityToggle" class="prio-btn-wide" aria-pressed="false">
+              <span class="prio-led"></span>
+              <span id="priorityLabel">Modo Prioridad</span>
+            </button>
+          </section>
+
+          <section class="pane stats-pane">
+            <div class="stat-row">
+              <span class="stat-k" id="lblRouterPing">ROUTER / WI-FI</span>
+              <span class="stat-v mono"><strong id="valGateway">--</strong> ms · <span id="subGateway" class="text-dim">--</span></span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-k" id="lblJitter">JITTER / PÉRDIDA</span>
+              <span class="stat-v mono"><strong id="valJitter">--</strong> ms · <span id="subLoss" class="text-dim">0% (60s)</span></span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-k" id="lblBandwidth">TRÁFICO RED</span>
+              <span class="stat-v mono">↓ <strong id="valRx">--</strong> <span id="valRxUnit">KB/s</span> · <span id="subTx" class="text-dim">--</span></span>
+            </div>
+          </section>
+
+          <section class="pane chart-pane">
+            <div class="pane-head">
+              <div>
+                <h2 class="pane-title" id="lblChartTitle">Latencia en vivo (60s)</h2>
+                <span class="pane-sub" id="chartHoverInfo">Pasa el ratón para inspeccionar</span>
+              </div>
+              <div class="legend">
+                <span class="legend-item"><i class="swatch swatch-net"></i><span id="legNet">Net</span></span>
+                <span class="legend-item"><i class="swatch swatch-gw"></i><span id="legGw">Router</span></span>
+                <span class="legend-item"><i class="swatch swatch-base"></i><span id="legBase">Base</span></span>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="latencyCanvas"></canvas>
+            </div>
+          </section>
+        </aside>
+
+        <!-- Right Column: Process Table + Bottom Inspector -->
+        <section class="procs-col">
+          <div class="pane table-pane">
+            <div class="pane-head">
+              <div>
+                <h2 class="pane-title" id="lblProcTitle">Procesos con red activa</h2>
+                <span class="pane-sub" id="procSummary">--</span>
+              </div>
+              <div class="table-controls">
+                <input type="text" id="procFilter" class="ctrl-input" placeholder="Filtrar..." />
+                <label class="chk-label">
+                  <input type="checkbox" id="hideSystemChk" checked />
+                  <span id="lblHideSystem">Ocultar sistema</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="table-scroll" id="procTableScroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th id="thProc">Proceso</th>
+                    <th id="thRole">Rol</th>
+                    <th id="thSockets">Sockets</th>
+                    <th id="thActivity">Actividad</th>
+                    <th id="thRemote">Destino</th>
+                  </tr>
+                </thead>
+                <tbody id="procTableBody"></tbody>
+              </table>
             </div>
           </div>
 
-          <div class="table-scroll" id="procTableScroll">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th id="thProc">Proceso</th>
-                  <th id="thRole">Rol</th>
-                  <th id="thSockets">Sockets</th>
-                  <th id="thActivity">Actividad</th>
-                  <th id="thRemote">Destino</th>
-                </tr>
-              </thead>
-              <tbody id="procTableBody"></tbody>
-            </table>
+          <div class="pane inspector-pane" id="inspectorPane">
+            <div class="pane-head">
+              <h2 class="pane-title" id="lblInspectorTitle">Inspector de proceso</h2>
+            </div>
+            <div class="inspector-body" id="inspectorBody">
+              <p class="inspector-empty" id="lblInspectorEmpty">Selecciona un proceso de la tabla para ver su ruta, sockets y controles.</p>
+            </div>
           </div>
         </section>
-
-        <aside class="pane inspector-pane" id="inspectorPane">
-          <div class="pane-head">
-            <h2 class="pane-title" id="lblInspectorTitle">Inspector de proceso</h2>
-          </div>
-          <div class="inspector-body" id="inspectorBody">
-            <p class="inspector-empty" id="lblInspectorEmpty">Selecciona un proceso de la tabla para ver su ruta, sockets y controles.</p>
-          </div>
-        </aside>
       </div>
     </main>
 

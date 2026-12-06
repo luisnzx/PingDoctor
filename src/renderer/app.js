@@ -424,7 +424,7 @@ function renderProcesses(sample) {
   const tbody = el('procTableBody');
 
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="5" style="color:var(--text-dim);padding:14px 8px;">${escapeHtml(t.noProcs)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">${escapeHtml(t.noProcs)}</td></tr>`;
     return;
   }
 
@@ -443,7 +443,7 @@ function renderProcesses(sample) {
         <td><span class="role-tag role-${escapeHtml(p.role)}">${escapeHtml(roleLabel)}</span></td>
         <td class="mono">${p.tcpOutbound} TCP · ${p.udpTotal} UDP</td>
         <td class="mono">${act.val} ${act.unit}</td>
-        <td class="mono" style="color:var(--text-muted);">${escapeHtml(p.remote || '—')}</td>
+        <td class="mono text-muted">${escapeHtml(p.remote || '—')}</td>
       </tr>
     `;
   }).join('');
@@ -460,7 +460,7 @@ function renderIncidents(sample) {
 
   const tbody = el('incidentTableBody');
   if (!list.length) {
-    tbody.innerHTML = `<tr><td colspan="6" style="color:var(--text-dim);padding:14px 8px;">${escapeHtml(t.noIncidents)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">${escapeHtml(t.noIncidents)}</td></tr>`;
     return;
   }
 
@@ -476,7 +476,7 @@ function renderIncidents(sample) {
     return `
       <tr>
         <td class="mono">${escapeHtml(time)}</td>
-        <td class="mono" style="color:var(--red);font-weight:600;">${escapeHtml(ping)}</td>
+        <td class="mono ping-err">${escapeHtml(ping)}</td>
         <td class="mono">${escapeHtml(gw)}</td>
         <td class="mono">↓ ${rx.val}${rx.unit} · ↑ ${tx.val}${tx.unit}</td>
         <td>${escapeHtml(causeText)}</td>
@@ -529,7 +529,7 @@ function renderSample(sample) {
   badge.textContent = t.tags[sample.status] || t.tags.healthy;
 
   const banner = el('diagnosisBanner');
-  banner.className = `diag-strip ${sample.status}`;
+  banner.className = `diag-box ${sample.status}`;
   el('diagnosisTag').textContent = sample.status === 'healthy' ? 'OK' : (t.tags[sample.status] || 'INFO');
   const diagFn = t.diag[sample.causeCode] || t.diag.stable;
   el('diagnosisText').textContent = diagFn(sample);
