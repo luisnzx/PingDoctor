@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" alt="PingDoctor" width="220" />
+</p>
+
 # PingDoctor
 
 Real-time Windows latency doctor, bandwidth hog detector, and 1-click Priority Mode for gaming and calls.
