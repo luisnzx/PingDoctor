@@ -34,7 +34,10 @@ class PingDoctorEngine extends EventEmitter {
     super();
     this.agentPath = options.agentPath || resolveDefaultAgentPath();
     this.configPath = options.configPath || null;
+    this.historyPath = options.historyPath || (this.configPath ? path.join(path.dirname(this.configPath), 'pingdoctor-history.json') : null);
     this.analyzer = new NetworkAnalyzer(60);
+    this.savedDiagnostics = [];
+    this._persistedIncidentCount = 0;
     this.proc = null;
     this.priorityMode = false;
     this.autoPriority = Boolean(options.autoPriority);
@@ -60,6 +63,84 @@ class PingDoctorEngine extends EventEmitter {
     if (this.configPath) {
       this._loadConfig();
     }
+    if (this.historyPath) {
+      this._loadHistory();
+    }
+  }
+
+  _loadHistory() {
+    try {
+      if (!fs.existsSync(this.historyPath)) return;
+      const raw = JSON.parse(fs.readFileSync(this.historyPath, 'utf8'));
+      if (Array.isArray(raw.incidents)) {
+        this.analyzer.incidents = raw.incidents.slice(0, 200);
+        this._persistedIncidentCount = this.analyzer.incidents.length;
+      }
+      if (Array.isArray(raw.savedDiagnostics)) {
+        this.savedDiagnostics = raw.savedDiagnostics.slice(0, 60);
+      }
+    } catch {}
+  }
+
+  _saveHistory() {
+    if (!this.historyPath) return;
+    try {
+      fs.mkdirSync(path.dirname(this.historyPath), { recursive: true });
+      fs.writeFileSync(this.historyPath, JSON.stringify({
+        incidents: this.analyzer.incidents.slice(0, 200),
+        savedDiagnostics: this.savedDiagnostics.slice(0, 60)
+      }, null, 2), 'utf8');
+    } catch {}
+  }
+
+  getSavedHistory() {
+    return {
+      incidents: this.analyzer.incidents,
+      savedDiagnostics: this.savedDiagnostics
+    };
+  }
+
+  saveDiagnosticEntry(entry) {
+    if (!entry) return this.savedDiagnostics;
+    const item = {
+      id: entry.id || `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      ts: entry.ts || Date.now(),
+      type: entry.type || 'audit',
+      title: String(entry.title || 'Diagnóstico'),
+      summary: String(entry.summary || ''),
+      audit: entry.audit || null,
+      aiAnswer: entry.aiAnswer || '',
+      provider: entry.provider || '',
+      model: entry.model || ''
+    };
+    this.savedDiagnostics.unshift(item);
+    if (this.savedDiagnostics.length > 60) {
+      this.savedDiagnostics.pop();
+    }
+    this._saveHistory();
+    return this.savedDiagnostics;
+  }
+
+  deleteSavedDiagnostic(id) {
+    this.savedDiagnostics = this.savedDiagnostics.filter(d => d.id !== id);
+    this._saveHistory();
+    return this.savedDiagnostics;
+  }
+
+  clearIncidents() {
+    this.analyzer.incidents = [];
+    this._persistedIncidentCount = 0;
+    this._saveHistory();
+    return [];
+  }
+
+  markIncidentResolved(id) {
+    const inc = this.analyzer.incidents.find(i => i.id === id);
+    if (inc) {
+      inc.resolved = true;
+      this._saveHistory();
+    }
+    return this.analyzer.incidents;
   }
 
   _loadConfig() {
@@ -124,7 +205,15 @@ class PingDoctorEngine extends EventEmitter {
   }
 
   async runDeepAudit() {
-    return collectDeepAudit(this.lastSnapshot);
+    const audit = await collectDeepAudit(this.lastSnapshot);
+    const first = (audit.findings && audit.findings[0]) || null;
+    this.saveDiagnosticEntry({
+      type: 'audit',
+      title: first ? first.titleEs : 'Auditoría de sistema y red',
+      summary: `${audit.nicName || (audit.adapters[0] && audit.adapters[0].Name) || 'Red'} · DNS ${audit.dnsLatencyMs} ms`,
+      audit
+    });
+    return audit;
   }
 
   async detectLocalAi() {
@@ -132,13 +221,25 @@ class PingDoctorEngine extends EventEmitter {
   }
 
   async diagnoseWithAi({ question, audit, lang }) {
-    return runAiDiagnosis({
+    const res = await runAiDiagnosis({
       ...this.aiConfig,
       question,
       audit,
       snapshot: this.lastSnapshot,
       lang
     });
+    if (res && res.ok) {
+      this.saveDiagnosticEntry({
+        type: 'ai',
+        title: question || 'Diagnóstico IA',
+        summary: `${this.aiConfig.provider} · ${this.aiConfig.model}`,
+        audit: res.audit,
+        aiAnswer: res.answer,
+        provider: this.aiConfig.provider,
+        model: this.aiConfig.model
+      });
+    }
+    return res;
   }
 
   async diagnoseContext({ incidentId = null, pid = null, lang = 'es' }) {
@@ -150,12 +251,22 @@ class PingDoctorEngine extends EventEmitter {
       ? snap.processes.find(p => p.pid === Number(pid)) || null
       : null;
 
-    return diagnoseTargetContext({
+    const res = await diagnoseTargetContext({
       incident,
       processInfo,
       snapshot: snap,
       lang
     });
+    if (res && res.ok) {
+      const first = (res.audit && res.audit.findings && res.audit.findings[0]) || null;
+      this.saveDiagnosticEntry({
+        type: incident ? 'incident' : 'process',
+        title: first ? first.titleEs : 'Diagnóstico contextual',
+        summary: incident ? `Pico ${incident.pingMs} ms` : (processInfo ? processInfo.name : 'Sistema'),
+        audit: res.audit
+      });
+    }
+    return res;
   }
 
   async applyFix(fixId) {
@@ -233,6 +344,11 @@ class PingDoctorEngine extends EventEmitter {
               protectedApps: Array.from(this.protectedApps),
               blacklistApps: Array.from(this.throttleBlacklist)
             });
+
+            if (analyzed.incidents.length !== this._persistedIncidentCount) {
+              this._persistedIncidentCount = analyzed.incidents.length;
+              this._saveHistory();
+            }
 
             if (this.autoPriority && !this._manualOverride) {
               const hasActiveProtected = analyzed.processes.some(p => this.protectedApps.has(p.normName));

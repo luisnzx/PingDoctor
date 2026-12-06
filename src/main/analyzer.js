@@ -262,9 +262,10 @@ class NetworkAnalyzer {
         activeAppLatencyMs: activeApp ? activeApp.latencyMs : -1,
         resolved: false
       });
-      if (this.incidents.length > 50) {
+      if (this.incidents.length > 200) {
         this.incidents.pop();
       }
+      this._lastAddedIncidentId = this.incidents[0].id;
     }
 
     return {

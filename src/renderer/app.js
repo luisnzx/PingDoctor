@@ -42,8 +42,11 @@ const I18N = {
     askAiBtn: 'Analizar con IA',
     lblAiEmpty: 'Configura Gemini (con tu API key) o usa Ollama local para analizar tus datos reales de sistema, Ethernet y router.',
     lblIncTitle: 'Registro de picos y cortes',
-    lblIncSub: 'Haz clic en cualquier pico para diagnosticarlo y resolverlo',
+    lblIncSub: 'Guardados automáticamente entre sesiones — haz clic en cualquier pico para diagnosticarlo',
     exportCsv: 'Exportar CSV',
+    clearIncidentsBtn: 'Limpiar',
+    lblSavedDiagTitle: 'DIAGNÓSTICOS GUARDADOS',
+    resolvedBadge: 'Resuelto',
     thIncTime: 'Hora',
     thIncPing: 'Ping',
     thIncGw: 'Router',
@@ -152,8 +155,11 @@ const I18N = {
     askAiBtn: 'Analyze with AI',
     lblAiEmpty: 'Configure Gemini (API key) or local Ollama to analyze real system, Ethernet, and router data.',
     lblIncTitle: 'Latency Spike & Drop Log',
-    lblIncSub: 'Click any spike to diagnose root cause and resolve it',
+    lblIncSub: 'Saved automatically across sessions — click any spike to diagnose and resolve it',
     exportCsv: 'Export CSV',
+    clearIncidentsBtn: 'Clear',
+    lblSavedDiagTitle: 'SAVED DIAGNOSTICS',
+    resolvedBadge: 'Resolved',
     thIncTime: 'Time',
     thIncPing: 'Ping',
     thIncGw: 'Router',
@@ -243,7 +249,10 @@ function switchToTab(tabName) {
   const map = { monitor: 'panelMonitor', diagnostics: 'panelDiagnostics', incidents: 'panelIncidents', rules: 'panelRules' };
   el(map[activeTab]).classList.add('active');
   if (activeTab === 'rules') renderRules();
-  else if (activeTab === 'diagnostics') loadAiConfigUi();
+  else if (activeTab === 'diagnostics') {
+    loadAiConfigUi();
+    renderSavedDiagnostics();
+  }
   else if (latestSample) renderSample(latestSample);
 }
 
@@ -257,6 +266,7 @@ async function openContextDiagnostics({ pid = null, incidentId = null, prefillAi
   if (res && res.audit) {
     renderAudit(res.audit);
   }
+  renderSavedDiagnostics();
 }
 
 function escapeHtml(str) {
@@ -359,7 +369,9 @@ function applyTranslations() {
   el('askAiBtn').textContent = t.askAiBtn;
   el('lblIncTitle').textContent = t.lblIncTitle;
   el('lblIncSub').textContent = t.lblIncSub;
+  el('clearIncidentsBtn').textContent = t.clearIncidentsBtn;
   el('exportCsvBtn').textContent = t.exportCsv;
+  el('lblSavedDiagTitle').textContent = t.lblSavedDiagTitle;
   el('thIncTime').textContent = t.thIncTime;
   el('thIncPing').textContent = t.thIncPing;
   el('thIncGw').textContent = t.thIncGw;
@@ -607,6 +619,7 @@ function renderIncidents(sample) {
     const diagFn = t.diag[inc.causeCode] || t.diag.upstream_jitter;
     const causeText = diagFn({ ...sample, ...inc });
     const selClass = inc.id === selectedIncidentId ? 'selected' : '';
+    const resolvedTag = inc.resolved ? `<span class="role-tag">${escapeHtml(t.resolvedBadge)}</span>` : '';
 
     return `
       <tr data-inc-id="${escapeHtml(inc.id || '')}" class="${selClass}">
@@ -614,7 +627,7 @@ function renderIncidents(sample) {
         <td class="mono ping-err">${escapeHtml(ping)}</td>
         <td class="mono">${escapeHtml(gw)}</td>
         <td class="mono">↓ ${rx.val}${rx.unit} · ↑ ${tx.val}${tx.unit}</td>
-        <td>${escapeHtml(causeText)}</td>
+        <td>${escapeHtml(causeText)} ${resolvedTag}</td>
         <td class="mono">${escapeHtml(inc.suspectName || '—')}</td>
         <td><button class="ctrl-btn ctrl-btn-xs ctrl-btn-accent" data-inc-diag="${escapeHtml(inc.id || '')}">${escapeHtml(t.diagnoseBtn)}</button></td>
       </tr>
@@ -725,6 +738,28 @@ async function renderRules() {
       <button class="ctrl-btn ctrl-btn-sm" data-rule-remove-blk="${escapeHtml(name)}">${escapeHtml(t.removeBtn)}</button>
     </div>
   `).join('');
+}
+
+async function renderSavedDiagnostics() {
+  const hist = await window.pingDoctor.getSavedHistory();
+  const list = (hist && hist.savedDiagnostics) || [];
+  const box = el('savedDiagnosticsList');
+  if (!list.length) {
+    box.innerHTML = `<p class="inspector-empty">—</p>`;
+    return;
+  }
+  box.innerHTML = list.map(d => {
+    const dt = new Date(d.ts).toLocaleString();
+    return `
+      <div class="saved-diag-item" data-saved-id="${escapeHtml(d.id)}">
+        <div class="saved-diag-main">
+          <div class="saved-diag-title">${escapeHtml(d.title)}</div>
+          <div class="saved-diag-meta mono">${escapeHtml(dt)} · ${escapeHtml(d.type.toUpperCase())} · ${escapeHtml(d.summary)}</div>
+        </div>
+        <button class="ctrl-btn ctrl-btn-xs" data-del-saved="${escapeHtml(d.id)}">×</button>
+      </div>
+    `;
+  }).join('');
 }
 
 async function loadAiConfigUi() {
@@ -855,7 +890,24 @@ el('spikeDrawerBody').addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-fix]');
   if (!btn) return;
   await window.pingDoctor.applyFix(btn.dataset.fix);
+  if (selectedIncidentId) {
+    await window.pingDoctor.markIncidentResolved(selectedIncidentId);
+    if (latestSample && Array.isArray(latestSample.incidents)) {
+      const inc = latestSample.incidents.find(i => i.id === selectedIncidentId);
+      if (inc) inc.resolved = true;
+      renderIncidents(latestSample);
+    }
+  }
   showToast(I18N[lang].toastFixApplied);
+});
+
+el('clearIncidentsBtn').addEventListener('click', async () => {
+  await window.pingDoctor.clearIncidents();
+  if (latestSample) {
+    latestSample.incidents = [];
+    renderIncidents(latestSample);
+  }
+  el('spikeDetailDrawer').classList.add('hidden');
 });
 
 el('spikeCloseBtn').addEventListener('click', () => {
@@ -937,6 +989,7 @@ el('runAuditBtn').addEventListener('click', async () => {
   showToast(I18N[lang].toastAuditRunning);
   const audit = await window.pingDoctor.runDeepAudit();
   renderAudit(audit);
+  renderSavedDiagnostics();
 });
 
 el('autoFixAllBtn').addEventListener('click', async () => {
@@ -945,6 +998,25 @@ el('autoFixAllBtn').addEventListener('click', async () => {
   showToast(I18N[lang].toastFixApplied);
   const audit = await window.pingDoctor.runDeepAudit();
   renderAudit(audit);
+  renderSavedDiagnostics();
+});
+
+el('savedDiagnosticsList').addEventListener('click', async (e) => {
+  const delBtn = e.target.closest('button[data-del-saved]');
+  if (delBtn) {
+    await window.pingDoctor.deleteSavedDiagnostic(delBtn.dataset.delSaved);
+    renderSavedDiagnostics();
+    return;
+  }
+  const item = e.target.closest('.saved-diag-item[data-saved-id]');
+  if (!item) return;
+  const hist = await window.pingDoctor.getSavedHistory();
+  const found = (hist && hist.savedDiagnostics || []).find(d => d.id === item.dataset.savedId);
+  if (!found) return;
+  if (found.audit) renderAudit(found.audit);
+  if (found.aiAnswer) {
+    el('aiOutputBox').textContent = found.aiAnswer;
+  }
 });
 
 el('auditResults').addEventListener('click', async (e) => {
@@ -996,6 +1068,7 @@ el('askAiBtn').addEventListener('click', async () => {
     });
     if (res && res.audit) renderAudit(res.audit);
     out.textContent = (res && res.answer) ? res.answer : 'No response';
+    renderSavedDiagnostics();
     if (res && Array.isArray(res.suggestedFixes) && res.suggestedFixes.length) {
       fixesRow.innerHTML = res.suggestedFixes.map(f =>
         `<button class="ctrl-btn ctrl-btn-sm ctrl-btn-accent" data-fix="${escapeHtml(f)}">${escapeHtml(I18N[lang].applyFix)}: ${escapeHtml(f)}</button>`

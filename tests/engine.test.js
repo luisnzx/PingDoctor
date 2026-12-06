@@ -2,6 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { PingDoctorEngine } = require('../src/main/engine');
 
 test('PingDoctorEngine collects real Windows telemetry and switches target', async () => {
@@ -44,4 +47,27 @@ test('PingDoctorEngine collects real Windows telemetry and switches target', asy
   assert.ok(protectedList.includes('spotify'));
 
   engine.stop();
+});
+
+test('PingDoctorEngine persists saved diagnostics and resolved incidents across restarts', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pingdoctor-hist-'));
+  const historyPath = path.join(tmpDir, 'pingdoctor-history.json');
+
+  const e1 = new PingDoctorEngine({ historyPath });
+  e1.saveDiagnosticEntry({
+    type: 'audit',
+    title: 'Test Ethernet 100 Mbps',
+    summary: 'Ethernet · DNS 12 ms'
+  });
+  e1.analyzer.incidents.push({ id: 'inc1', ts: Date.now(), pingMs: 140, resolved: false });
+  e1.markIncidentResolved('inc1');
+
+  const e2 = new PingDoctorEngine({ historyPath });
+  const loaded = e2.getSavedHistory();
+  assert.equal(loaded.savedDiagnostics.length, 1);
+  assert.equal(loaded.savedDiagnostics[0].title, 'Test Ethernet 100 Mbps');
+  assert.equal(loaded.incidents.length, 1);
+  assert.equal(loaded.incidents[0].resolved, true);
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
 });

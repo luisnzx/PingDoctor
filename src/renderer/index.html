@@ -222,6 +222,13 @@
             <p class="inspector-empty" id="lblAiEmpty">Configura Gemini (con tu API key) o usa Ollama local para analizar tus datos reales de sistema, Ethernet y router.</p>
           </div>
           <div class="ai-fixes-row" id="aiFixesRow"></div>
+
+          <div class="saved-diag-wrap">
+            <div class="pane-head saved-head">
+              <span class="tele-label" id="lblSavedDiagTitle">DIAGNÓSTICOS GUARDADOS</span>
+            </div>
+            <div class="saved-diag-list" id="savedDiagnosticsList"></div>
+          </div>
         </section>
       </div>
     </main>
@@ -234,7 +241,10 @@
             <h2 class="pane-title" id="lblIncTitle">Registro de picos y cortes</h2>
             <span class="pane-sub" id="lblIncSub">Haz clic en cualquier pico para diagnosticarlo y resolverlo</span>
           </div>
-          <button class="ctrl-btn" id="exportCsvBtn">Exportar CSV</button>
+          <div class="table-controls">
+            <button class="ctrl-btn" id="clearIncidentsBtn">Limpiar</button>
+            <button class="ctrl-btn" id="exportCsvBtn">Exportar CSV</button>
+          </div>
         </div>
         <div class="table-scroll">
           <table class="data-table">
