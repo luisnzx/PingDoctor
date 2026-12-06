@@ -15,5 +15,11 @@ contextBridge.exposeInMainWorld('pingDoctor', {
   resumeProcess: (pid) => ipcRenderer.invoke('engine:resume', { pid }),
   deprioritizeProcess: (pid, name) => ipcRenderer.invoke('engine:deprioritize', { pid, name }),
   toggleProtected: (name) => ipcRenderer.invoke('engine:toggleProtected', name),
+  getRules: () => ipcRenderer.invoke('engine:getRules'),
+  setAutoPriority: (enabled) => ipcRenderer.invoke('engine:setAutoPriority', enabled),
+  addBlacklist: (name) => ipcRenderer.invoke('engine:addBlacklist', name),
+  removeBlacklist: (name) => ipcRenderer.invoke('engine:removeBlacklist', name),
+  showInFolder: (exePath) => ipcRenderer.invoke('engine:showInFolder', exePath),
+  exportIncidents: () => ipcRenderer.invoke('engine:exportIncidents'),
   flushDns: () => ipcRenderer.invoke('engine:flushDns')
 });

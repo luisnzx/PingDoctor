@@ -27,18 +27,18 @@ const BROWSER_PROCS = new Set([
 const SYSTEM_CRITICAL_PROCS = new Set([
   'system', 'idle', 'smss', 'csrss', 'wininit', 'services', 'lsass',
   'winlogon', 'dwm', 'explorer', 'svchost', 'audiodg', 'fontdrvhost',
-  'pingdoctoragent', 'electron', 'node'
+  'pingdoctoragent', 'pingdoctor', 'electron', 'node'
 ]);
 
 function normalizeName(name) {
   return String(name || '').toLowerCase().replace(/\.exe$/i, '').trim();
 }
 
-function classifyProcess(proc) {
+function classifyProcess(proc, customBlacklist = null) {
   const norm = normalizeName(proc.name);
   if (SYSTEM_CRITICAL_PROCS.has(norm)) return 'system';
   if (PROTECTED_PROCS.has(norm)) return 'protected';
-  if (KNOWN_HOG_PROCS.has(norm)) return 'hog';
+  if (KNOWN_HOG_PROCS.has(norm) || (customBlacklist && customBlacklist.has(norm))) return 'hog';
   if (BROWSER_PROCS.has(norm)) return 'browser';
   return 'app';
 }
@@ -69,6 +69,8 @@ class NetworkAnalyzer {
 
   ingest(sample, options = {}) {
     const protectedSet = new Set((options.protectedApps || []).map(normalizeName));
+    const blacklistSet = new Set((options.blacklistApps || []).map(normalizeName));
+
     const entry = {
       ts: sample.ts || Date.now(),
       pingMs: typeof sample.pingMs === 'number' ? sample.pingMs : -1,
@@ -107,10 +109,9 @@ class NetworkAnalyzer {
       ? Math.round((lossCount / this.history.length) * 1000) / 10
       : 0;
 
-    // Enrich processes
     const processes = (sample.processes || []).map(p => {
       const norm = normalizeName(p.name);
-      const role = protectedSet.has(norm) ? 'protected' : classifyProcess(p);
+      const role = protectedSet.has(norm) ? 'protected' : classifyProcess(p, blacklistSet);
       const activityScore = Math.round(
         (Number(p.otherKbps) || 0) +
         (Number(p.ioKbps) || 0) * 0.25 +
@@ -125,7 +126,6 @@ class NetworkAnalyzer {
       };
     });
 
-    // Determine health status & root cause
     const recent3 = this.history.slice(-3);
     const consecutiveLoss = recent3.length === 3 && recent3.every(h => h.pingMs < 0);
 
@@ -141,44 +141,59 @@ class NetworkAnalyzer {
       status = 'offline';
     } else if (isPingSpike || isSingleLoss || jitterMs >= 18) {
       status = 'spike';
-    } else if (entry.pingMs > baselinePingMs + 15 || jitterMs >= 8 || packetLossPct > 0) {
+    } else if ((entry.pingMs >= 0 && entry.pingMs > baselinePingMs + 15 && validPings.length >= 4) || jitterMs >= 8 || packetLossPct >= 5) {
       status = 'elevated';
     }
 
-    // Suspects: non-system, non-protected processes with network activity
+    const heavyTraffic = entry.rxKbps >= 350 || entry.txKbps >= 150;
+
+    // Suspects require actual outbound sockets AND meaningful network activity
     const suspects = processes
-      .filter(p => p.role !== 'system' && p.role !== 'protected' && (p.otherKbps >= 8 || p.tcpOutbound >= 2 || p.role === 'hog'))
+      .filter(p =>
+        p.role !== 'system' &&
+        p.role !== 'protected' &&
+        (p.tcpOutbound > 0 || p.udpTotal > 0) &&
+        (p.otherKbps >= 250 || (heavyTraffic && (p.otherKbps >= 40 || p.role === 'hog')))
+      )
       .sort((a, b) => {
-        const aBoost = a.role === 'hog' ? 50 : 0;
-        const bBoost = b.role === 'hog' ? 50 : 0;
+        const aBoost = a.role === 'hog' ? 100 : 0;
+        const bBoost = b.role === 'hog' ? 100 : 0;
         return (b.activityScore + bBoost) - (a.activityScore + aBoost);
       });
 
     const topSuspect = suspects[0] || null;
-    const heavyTraffic = entry.rxKbps >= 500 || entry.txKbps >= 250;
 
     let causeCode = 'stable';
     let causeDetail = '';
     if (status === 'offline') {
       causeCode = isGwSpike || entry.gatewayPingMs < 0 ? 'local_disconnect' : 'isp_timeout';
+    } else if (isSingleLoss) {
+      if (isGwSpike) {
+        causeCode = 'router_congestion';
+        causeDetail = `${sample.gatewayIp || 'Router'} (${entry.gatewayPingMs} ms)`;
+      } else if (topSuspect && heavyTraffic) {
+        causeCode = 'process_hog';
+        causeDetail = topSuspect.name;
+      } else {
+        causeCode = 'single_timeout';
+      }
     } else if (status === 'spike' || status === 'elevated') {
       if (isGwSpike) {
         causeCode = 'router_congestion';
         causeDetail = `${sample.gatewayIp || 'Router'} (${entry.gatewayPingMs} ms)`;
-      } else if (topSuspect && (heavyTraffic || topSuspect.otherKbps >= 25 || topSuspect.role === 'hog')) {
+      } else if (topSuspect) {
         causeCode = 'process_hog';
         causeDetail = topSuspect.name;
       } else if (heavyTraffic) {
         causeCode = 'bandwidth_saturation';
         causeDetail = `${Math.round(entry.rxKbps)} KB/s ↓ · ${Math.round(entry.txKbps)} KB/s ↑`;
-      } else if (isSingleLoss || packetLossPct > 0) {
+      } else if (packetLossPct >= 5) {
         causeCode = 'isp_loss';
       } else {
         causeCode = 'upstream_jitter';
       }
     }
 
-    // Record spike incidents (cooldown 8s)
     if ((status === 'spike' || status === 'offline') && (entry.ts - this._lastSpikeAt > 8000)) {
       this._lastSpikeAt = entry.ts;
       this.incidents.unshift({
@@ -192,7 +207,7 @@ class NetworkAnalyzer {
         suspectName: topSuspect ? topSuspect.name : null,
         suspectPid: topSuspect ? topSuspect.pid : null
       });
-      if (this.incidents.length > 40) {
+      if (this.incidents.length > 50) {
         this.incidents.pop();
       }
     }

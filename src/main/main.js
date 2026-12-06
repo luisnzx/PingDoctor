@@ -1,7 +1,8 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, dialog } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const { PingDoctorEngine } = require('./engine');
 
 let mainWindow = null;
@@ -9,26 +10,25 @@ let tray = null;
 let engine = null;
 let isQuitting = false;
 
+function resolveIconPath() {
+  const devIcon = path.join(__dirname, '..', '..', 'assets', 'icon.ico');
+  if (fs.existsSync(devIcon)) return devIcon;
+  return undefined;
+}
+
 function createTrayIcon() {
-  // 16x16 minimal crisp status icon generated in memory (no external asset dependency)
+  const pngPath = path.join(__dirname, '..', '..', 'assets', 'logo.png');
+  if (fs.existsSync(pngPath)) {
+    return nativeImage.createFromPath(pngPath).resize({ width: 16, height: 16 });
+  }
   const size = 16;
   const buf = Buffer.alloc(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const idx = (y * size + x) * 4;
-      const dx = x - 7.5;
-      const dy = y - 7.5;
-      const dist = Math.sqrt(dx * dx + dy * dy);
+      const dist = Math.hypot(x - 7.5, y - 7.5);
       if (dist <= 6.5 && dist >= 4.2) {
-        buf[idx] = 16;
-        buf[idx + 1] = 185;
-        buf[idx + 2] = 129;
-        buf[idx + 3] = 255;
-      } else if (dist <= 2.3) {
-        buf[idx] = 240;
-        buf[idx + 1] = 246;
-        buf[idx + 2] = 252;
-        buf[idx + 3] = 255;
+        buf[idx] = 16; buf[idx + 1] = 185; buf[idx + 2] = 129; buf[idx + 3] = 255;
       } else {
         buf[idx + 3] = 0;
       }
@@ -39,12 +39,13 @@ function createTrayIcon() {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1120,
-    height: 760,
-    minWidth: 920,
-    minHeight: 620,
-    backgroundColor: '#111317',
+    width: 1180,
+    height: 780,
+    minWidth: 960,
+    minHeight: 640,
+    backgroundColor: '#0D0E11',
     title: 'PingDoctor',
+    icon: resolveIconPath(),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -64,9 +65,8 @@ function createWindow() {
 }
 
 function setupTray() {
-  const icon = createTrayIcon();
-  tray = new Tray(icon);
-  tray.setToolTip('PingDoctor — Network Latency Monitor');
+  tray = new Tray(createTrayIcon());
+  tray.setToolTip('PingDoctor');
   const rebuildMenu = () => {
     const priorityActive = engine ? engine.priorityMode : false;
     const menu = Menu.buildFromTemplate([
@@ -106,6 +106,33 @@ function setupIpc() {
   ipcMain.handle('engine:resume', (_e, { pid }) => engine ? engine.resumeProcess(pid) : false);
   ipcMain.handle('engine:deprioritize', (_e, { pid, name }) => engine ? engine.deprioritizeProcess(pid, name) : false);
   ipcMain.handle('engine:toggleProtected', (_e, name) => engine ? engine.toggleProtectedApp(name) : []);
+  ipcMain.handle('engine:getRules', () => engine ? engine.getRules() : null);
+  ipcMain.handle('engine:setAutoPriority', (_e, enabled) => engine ? engine.setAutoPriority(enabled) : null);
+  ipcMain.handle('engine:addBlacklist', (_e, name) => engine ? engine.addBlacklistApp(name) : null);
+  ipcMain.handle('engine:removeBlacklist', (_e, name) => engine ? engine.removeBlacklistApp(name) : null);
+  ipcMain.handle('engine:showInFolder', (_e, exePath) => {
+    if (exePath && fs.existsSync(exePath)) {
+      shell.showItemInFolder(exePath);
+      return true;
+    }
+    return false;
+  });
+  ipcMain.handle('engine:exportIncidents', async () => {
+    if (!engine || !engine.lastSnapshot) return { ok: false };
+    const list = engine.lastSnapshot.incidents || [];
+    const res = await dialog.showSaveDialog(mainWindow, {
+      title: 'Exportar historial de picos',
+      defaultPath: `pingdoctor-incidents-${new Date().toISOString().slice(0, 10)}.csv`,
+      filters: [{ name: 'CSV', extensions: ['csv'] }]
+    });
+    if (res.canceled || !res.filePath) return { ok: false };
+    const header = 'timestamp,ping_ms,router_ms,rx_kbps,tx_kbps,cause,suspect\n';
+    const rows = list.map(i =>
+      `"${new Date(i.ts).toISOString()}",${i.pingMs},${i.gatewayPingMs},${i.rxKbps},${i.txKbps},"${i.causeCode}","${(i.suspectName || '').replace(/"/g, '""')}"`
+    ).join('\n');
+    fs.writeFileSync(res.filePath, header + rows, 'utf8');
+    return { ok: true, path: res.filePath };
+  });
   ipcMain.handle('engine:flushDns', () => engine ? engine.flushDns() : { ok: false, output: '' });
 }
 
@@ -114,7 +141,8 @@ app.whenReady().then(() => {
   createWindow();
   setupTray();
 
-  engine = new PingDoctorEngine();
+  const configPath = path.join(app.getPath('userData'), 'pingdoctor-config.json');
+  engine = new PingDoctorEngine({ configPath });
   engine.on('sample', (sample) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('telemetry:sample', sample);
@@ -132,9 +160,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   isQuitting = true;
-  if (engine) {
-    engine.stop();
-  }
+  if (engine) engine.stop();
 });
 
 app.on('window-all-closed', () => {

@@ -6,6 +6,18 @@ const fs = require('fs');
 const EventEmitter = require('events');
 const { NetworkAnalyzer, normalizeName } = require('./analyzer');
 
+const DEFAULT_PROTECTED = [
+  'discord', 'zoom', 'teams', 'ms-teams',
+  'valorant-win64-shipping', 'fortniteclient-win64-shipping', 'cs2', 'r5apex_dx12'
+];
+
+const DEFAULT_BLACKLIST = [
+  'onedrive', 'epicgameslauncher', 'epicwebhelper', 'battle.net', 'agent',
+  'eadesktop', 'eabackgroundservice', 'ubisoftconnect', 'upc',
+  'qbittorrent', 'utorrent', 'adobeupdateservice', 'creative cloud',
+  'ccxprocess', 'googledrivefs', 'dropbox', 'steamwebhelper'
+];
+
 function resolveDefaultAgentPath() {
   const packagedPath = process.resourcesPath
     ? path.join(process.resourcesPath, 'native', 'PingDoctorAgent.exe')
@@ -20,24 +32,82 @@ class PingDoctorEngine extends EventEmitter {
   constructor(options = {}) {
     super();
     this.agentPath = options.agentPath || resolveDefaultAgentPath();
+    this.configPath = options.configPath || null;
     this.analyzer = new NetworkAnalyzer(60);
     this.proc = null;
     this.priorityMode = false;
+    this.autoPriority = Boolean(options.autoPriority);
+    this._manualOverride = false;
     this.target = options.target || '1.1.1.1';
-    this.protectedApps = new Set(options.protectedApps || [
-      'discord', 'zoom', 'teams', 'ms-teams',
-      'valorant-win64-shipping', 'fortniteclient-win64-shipping', 'cs2', 'r5apex_dx12'
-    ]);
-    this.throttleBlacklist = new Set(options.throttleBlacklist || [
-      'onedrive', 'epicgameslauncher', 'epicwebhelper', 'battle.net', 'agent',
-      'eadesktop', 'eabackgroundservice', 'ubisoftconnect', 'upc',
-      'qbittorrent', 'utorrent', 'adobeupdateservice', 'creative cloud',
-      'ccxprocess', 'googledrivefs', 'dropbox', 'steamwebhelper'
-    ]);
-    this.throttledPids = new Map(); // pid -> { name, mode: 'suspend' | 'idle' }
+    this.protectedApps = new Set((options.protectedApps || DEFAULT_PROTECTED).map(normalizeName));
+    this.throttleBlacklist = new Set((options.throttleBlacklist || DEFAULT_BLACKLIST).map(normalizeName));
+    this.throttledPids = new Map();
     this.boostedPids = new Set();
     this.lastSnapshot = null;
     this._buffer = '';
+
+    if (this.configPath) {
+      this._loadConfig();
+    }
+  }
+
+  _loadConfig() {
+    try {
+      if (!fs.existsSync(this.configPath)) return;
+      const raw = JSON.parse(fs.readFileSync(this.configPath, 'utf8'));
+      if (raw.target) this.target = String(raw.target);
+      if (typeof raw.autoPriority === 'boolean') this.autoPriority = raw.autoPriority;
+      if (Array.isArray(raw.protectedApps)) {
+        this.protectedApps = new Set(raw.protectedApps.map(normalizeName).filter(Boolean));
+      }
+      if (Array.isArray(raw.throttleBlacklist)) {
+        this.throttleBlacklist = new Set(raw.throttleBlacklist.map(normalizeName).filter(Boolean));
+      }
+    } catch {}
+  }
+
+  _saveConfig() {
+    if (!this.configPath) return;
+    try {
+      fs.mkdirSync(path.dirname(this.configPath), { recursive: true });
+      fs.writeFileSync(this.configPath, JSON.stringify({
+        target: this.target,
+        autoPriority: this.autoPriority,
+        protectedApps: Array.from(this.protectedApps),
+        throttleBlacklist: Array.from(this.throttleBlacklist)
+      }, null, 2), 'utf8');
+    } catch {}
+  }
+
+  getRules() {
+    return {
+      autoPriority: this.autoPriority,
+      protectedApps: Array.from(this.protectedApps).sort(),
+      throttleBlacklist: Array.from(this.throttleBlacklist).sort()
+    };
+  }
+
+  setAutoPriority(enabled) {
+    this.autoPriority = Boolean(enabled);
+    this._manualOverride = false;
+    this._saveConfig();
+    return this.getRules();
+  }
+
+  addBlacklistApp(name) {
+    const norm = normalizeName(name);
+    if (!norm) return this.getRules();
+    this.protectedApps.delete(norm);
+    this.throttleBlacklist.add(norm);
+    this._saveConfig();
+    return this.getRules();
+  }
+
+  removeBlacklistApp(name) {
+    const norm = normalizeName(name);
+    this.throttleBlacklist.delete(norm);
+    this._saveConfig();
+    return this.getRules();
   }
 
   start() {
@@ -63,13 +133,27 @@ class PingDoctorEngine extends EventEmitter {
           const msg = JSON.parse(trimmed);
           if (msg.type === 'sample') {
             const analyzed = this.analyzer.ingest(msg, {
-              protectedApps: Array.from(this.protectedApps)
+              protectedApps: Array.from(this.protectedApps),
+              blacklistApps: Array.from(this.throttleBlacklist)
             });
+
+            if (this.autoPriority && !this._manualOverride) {
+              const hasActiveProtected = analyzed.processes.some(p => this.protectedApps.has(p.normName));
+              if (hasActiveProtected && !this.priorityMode) {
+                this.setPriorityMode(true, true);
+              } else if (!hasActiveProtected && this.priorityMode) {
+                this.setPriorityMode(false, true);
+              }
+            }
+
             analyzed.priorityMode = this.priorityMode;
+            analyzed.autoPriority = this.autoPriority;
             analyzed.throttledPids = Array.from(this.throttledPids.keys());
             analyzed.boostedPids = Array.from(this.boostedPids);
             analyzed.protectedApps = Array.from(this.protectedApps);
+            analyzed.throttleBlacklist = Array.from(this.throttleBlacklist);
             this.lastSnapshot = analyzed;
+
             if (this.priorityMode) {
               this._enforcePriorityOnSample(analyzed);
             }
@@ -77,9 +161,7 @@ class PingDoctorEngine extends EventEmitter {
           } else if (msg.type === 'ack') {
             this.emit('ack', msg);
           }
-        } catch (err) {
-          // Ignore malformed partial line
-        }
+        } catch {}
       }
     });
 
@@ -98,11 +180,9 @@ class PingDoctorEngine extends EventEmitter {
   }
 
   stop() {
-    this.setPriorityMode(false);
+    this.setPriorityMode(false, true);
     if (this.proc) {
-      try {
-        this.sendCommand('QUIT');
-      } catch {}
+      try { this.sendCommand('QUIT'); } catch {}
       setTimeout(() => {
         if (this.proc) {
           try { this.proc.kill(); } catch {}
@@ -124,6 +204,7 @@ class PingDoctorEngine extends EventEmitter {
     const clean = String(ip || '').trim();
     if (!clean) return false;
     this.target = clean;
+    this._saveConfig();
     return this.sendCommand(`TARGET ${clean}`);
   }
 
@@ -136,6 +217,7 @@ class PingDoctorEngine extends EventEmitter {
       this.protectedApps.add(norm);
       this.throttleBlacklist.delete(norm);
     }
+    this._saveConfig();
     return Array.from(this.protectedApps);
   }
 
@@ -179,7 +261,10 @@ class PingDoctorEngine extends EventEmitter {
     return ok;
   }
 
-  setPriorityMode(enabled) {
+  setPriorityMode(enabled, isAuto = false) {
+    if (!isAuto) {
+      this._manualOverride = true;
+    }
     this.priorityMode = Boolean(enabled);
     if (!this.priorityMode) {
       this.sendCommand('RESTORE_ALL');

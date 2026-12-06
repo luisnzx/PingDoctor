@@ -3,105 +3,108 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:;" />
   <title>PingDoctor</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Header -->
+    <!-- Top Header Bar -->
     <header class="topbar">
       <div class="brand">
-        <span class="status-dot healthy" id="statusDot"></span>
-        <div>
-          <h1 class="brand-title">PingDoctor</h1>
+        <img src="../../assets/logo.png" alt="PingDoctor" class="brand-logo" />
+        <div class="brand-meta">
+          <div class="brand-row">
+            <h1 class="brand-title">PingDoctor</h1>
+            <span class="status-badge healthy" id="statusBadge">ESTABLE</span>
+          </div>
           <span class="brand-sub" id="nicLabel">Detectando adaptador...</span>
         </div>
       </div>
 
       <nav class="tabs" role="tablist">
-        <button class="tab-btn active" data-tab="monitor" id="tabMonitor">Monitor en vivo</button>
+        <button class="tab-btn active" data-tab="monitor" id="tabMonitor">Monitor</button>
         <button class="tab-btn" data-tab="incidents" id="tabIncidents">
-          Historial de picos <span class="badge-count" id="incidentCount">0</span>
+          Picos <span class="tab-count" id="incidentCount">0</span>
         </button>
+        <button class="tab-btn" data-tab="rules" id="tabRules">Reglas</button>
       </nav>
 
       <div class="topbar-actions">
-        <select id="targetSelect" class="select-input" title="Servidor de referencia">
+        <select id="targetSelect" class="ctrl-select" title="Servidor de referencia">
           <option value="1.1.1.1">1.1.1.1 · Cloudflare</option>
           <option value="8.8.8.8">8.8.8.8 · Google</option>
           <option value="9.9.9.9">9.9.9.9 · Quad9</option>
         </select>
-
-        <button id="flushDnsBtn" class="btn btn-ghost" title="Limpiar caché DNS">Flush DNS</button>
-        <button id="langBtn" class="btn btn-ghost">ES</button>
-
-        <button id="priorityToggle" class="priority-pill" aria-pressed="false">
-          <span class="priority-indicator"></span>
+        <button id="flushDnsBtn" class="ctrl-btn">Flush DNS</button>
+        <button id="langBtn" class="ctrl-btn">ES</button>
+        <button id="priorityToggle" class="prio-btn" aria-pressed="false">
+          <span class="prio-led"></span>
           <span id="priorityLabel">Modo Prioridad</span>
         </button>
       </div>
     </header>
 
-    <!-- Diagnosis Banner -->
-    <section class="diagnosis-banner healthy" id="diagnosisBanner">
-      <div class="diagnosis-main">
-        <span class="diagnosis-tag" id="diagnosisTag">ESTABLE</span>
-        <p class="diagnosis-text" id="diagnosisText">Midiendo latencia base y procesos activos...</p>
+    <!-- Diagnosis Strip -->
+    <section class="diag-strip healthy" id="diagnosisBanner">
+      <div class="diag-left">
+        <span class="diag-code mono" id="diagnosisTag">OK</span>
+        <p class="diag-text" id="diagnosisText">Midiendo latencia base y procesos activos...</p>
       </div>
-      <div class="diagnosis-actions" id="diagnosisActions"></div>
+      <div class="diag-actions" id="diagnosisActions"></div>
     </section>
 
-    <!-- 4 Metric Cards -->
-    <section class="metrics-grid">
-      <article class="metric-card">
-        <span class="metric-label" id="lblInternetPing">PING INTERNET</span>
-        <div class="metric-value-row">
-          <span class="metric-value" id="valPing">--</span>
-          <span class="metric-unit">ms</span>
+    <!-- Unified 4-Cell Telemetry Bar -->
+    <section class="telemetry-strip">
+      <div class="tele-cell">
+        <span class="tele-label" id="lblInternetPing">PING INTERNET</span>
+        <div class="tele-val-row">
+          <span class="tele-val" id="valPing">--</span>
+          <span class="tele-unit">ms</span>
         </div>
-        <span class="metric-sub" id="subPing">Base -- ms · P95 -- ms</span>
-      </article>
+        <span class="tele-sub" id="subPing">Base -- ms · P95 -- ms</span>
+      </div>
 
-      <article class="metric-card">
-        <span class="metric-label" id="lblRouterPing">ROUTER / WI-FI</span>
-        <div class="metric-value-row">
-          <span class="metric-value" id="valGateway">--</span>
-          <span class="metric-unit">ms</span>
+      <div class="tele-cell">
+        <span class="tele-label" id="lblRouterPing">ROUTER / WI-FI</span>
+        <div class="tele-val-row">
+          <span class="tele-val" id="valGateway">--</span>
+          <span class="tele-unit">ms</span>
         </div>
-        <span class="metric-sub" id="subGateway">Puerta de enlace --</span>
-      </article>
+        <span class="tele-sub" id="subGateway">--</span>
+      </div>
 
-      <article class="metric-card">
-        <span class="metric-label" id="lblJitter">JITTER / PÉRDIDA</span>
-        <div class="metric-value-row">
-          <span class="metric-value" id="valJitter">--</span>
-          <span class="metric-unit">ms</span>
+      <div class="tele-cell">
+        <span class="tele-label" id="lblJitter">JITTER / PÉRDIDA</span>
+        <div class="tele-val-row">
+          <span class="tele-val" id="valJitter">--</span>
+          <span class="tele-unit">ms</span>
         </div>
-        <span class="metric-sub" id="subLoss">0% pérdida (últimos 60s)</span>
-      </article>
+        <span class="tele-sub" id="subLoss">0% (60s)</span>
+      </div>
 
-      <article class="metric-card">
-        <span class="metric-label" id="lblBandwidth">TRÁFICO DEL EQUIPO</span>
-        <div class="metric-value-row">
-          <span class="metric-value" id="valRx">--</span>
-          <span class="metric-unit" id="valRxUnit">KB/s</span>
+      <div class="tele-cell">
+        <span class="tele-label" id="lblBandwidth">TRÁFICO RED</span>
+        <div class="tele-val-row">
+          <span class="tele-val" id="valRx">--</span>
+          <span class="tele-unit" id="valRxUnit">KB/s</span>
         </div>
-        <span class="metric-sub" id="subTx">Subida: -- KB/s</span>
-      </article>
+        <span class="tele-sub" id="subTx">Subida: -- KB/s</span>
+      </div>
     </section>
 
-    <!-- Tab 1: Live Monitor -->
+    <!-- Tab 1: Monitor -->
     <main class="tab-panel active" id="panelMonitor">
-      <section class="card chart-card">
-        <div class="card-header">
+      <section class="pane chart-pane">
+        <div class="pane-head">
           <div>
-            <h2 class="card-title" id="lblChartTitle">Latencia en tiempo real (60s)</h2>
-            <span class="card-sub" id="lblChartSub">Verde: Internet · Gris: Router local</span>
+            <h2 class="pane-title" id="lblChartTitle">Latencia en vivo (60s)</h2>
+            <span class="pane-sub" id="chartHoverInfo">Pasa el ratón por la gráfica para inspeccionar</span>
           </div>
           <div class="legend">
             <span class="legend-item"><i class="swatch swatch-net"></i><span id="legNet">Internet</span></span>
             <span class="legend-item"><i class="swatch swatch-gw"></i><span id="legGw">Router</span></span>
+            <span class="legend-item"><i class="swatch swatch-base"></i><span id="legBase">Base</span></span>
           </div>
         </div>
         <div class="chart-wrap">
@@ -109,50 +112,61 @@
         </div>
       </section>
 
-      <section class="card table-card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title" id="lblProcTitle">Procesos con actividad de red</h2>
-            <span class="card-sub" id="lblProcSub">Ordenados por impacto en red y sockets activos</span>
+      <div class="monitor-split">
+        <section class="pane table-pane">
+          <div class="pane-head">
+            <div>
+              <h2 class="pane-title" id="lblProcTitle">Procesos con red activa</h2>
+              <span class="pane-sub" id="procSummary">--</span>
+            </div>
+            <div class="table-controls">
+              <input type="text" id="procFilter" class="ctrl-input" placeholder="Filtrar..." />
+              <label class="chk-label">
+                <input type="checkbox" id="hideSystemChk" checked />
+                <span id="lblHideSystem">Ocultar sistema</span>
+              </label>
+            </div>
           </div>
-          <div class="table-controls">
-            <input type="text" id="procFilter" class="search-input" placeholder="Filtrar proceso..." />
-            <label class="checkbox-label">
-              <input type="checkbox" id="hideSystemChk" checked />
-              <span id="lblHideSystem">Ocultar sistema</span>
-            </label>
-          </div>
-        </div>
 
-        <div class="table-scroll">
-          <table class="proc-table">
-            <thead>
-              <tr>
-                <th id="thProc">Proceso</th>
-                <th id="thRole">Tipo</th>
-                <th id="thSockets">Sockets</th>
-                <th id="thActivity">Actividad</th>
-                <th id="thRemote">Destino</th>
-                <th id="thActions" class="align-right">Control</th>
-              </tr>
-            </thead>
-            <tbody id="procTableBody"></tbody>
-          </table>
-        </div>
-      </section>
+          <div class="table-scroll" id="procTableScroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th id="thProc">Proceso</th>
+                  <th id="thRole">Rol</th>
+                  <th id="thSockets">Sockets</th>
+                  <th id="thActivity">Actividad</th>
+                  <th id="thRemote">Destino</th>
+                </tr>
+              </thead>
+              <tbody id="procTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <aside class="pane inspector-pane" id="inspectorPane">
+          <div class="pane-head">
+            <h2 class="pane-title" id="lblInspectorTitle">Inspector de proceso</h2>
+          </div>
+          <div class="inspector-body" id="inspectorBody">
+            <p class="inspector-empty" id="lblInspectorEmpty">Selecciona un proceso de la tabla para ver su ruta, sockets y controles.</p>
+          </div>
+        </aside>
+      </div>
     </main>
 
-    <!-- Tab 2: Incident History -->
+    <!-- Tab 2: Incidents -->
     <main class="tab-panel" id="panelIncidents">
-      <section class="card table-card full-height">
-        <div class="card-header">
+      <section class="pane full-pane">
+        <div class="pane-head">
           <div>
-            <h2 class="card-title" id="lblIncTitle">Registro de picos y cortes</h2>
-            <span class="card-sub" id="lblIncSub">Captura automática cada vez que el ping se dispara o hay pérdida</span>
+            <h2 class="pane-title" id="lblIncTitle">Registro de picos y cortes</h2>
+            <span class="pane-sub" id="lblIncSub">Captura automática cada vez que la latencia se dispara o hay pérdida</span>
           </div>
+          <button class="ctrl-btn" id="exportCsvBtn">Exportar CSV</button>
         </div>
         <div class="table-scroll">
-          <table class="proc-table">
+          <table class="data-table">
             <thead>
               <tr>
                 <th id="thIncTime">Hora</th>
@@ -167,6 +181,43 @@
           </table>
         </div>
       </section>
+    </main>
+
+    <!-- Tab 3: Rules -->
+    <main class="tab-panel" id="panelRules">
+      <div class="rules-grid">
+        <section class="pane full-pane">
+          <div class="pane-head">
+            <div>
+              <h2 class="pane-title" id="lblProtectedTitle">Apps protegidas (Prioridad Alta)</h2>
+              <span class="pane-sub" id="lblProtectedSub">Nunca se pausan y reciben prioridad cuando el Modo Prioridad está activo</span>
+            </div>
+            <label class="chk-label">
+              <input type="checkbox" id="autoPriorityChk" />
+              <span id="lblAutoPriority">Auto-Prioridad al detectarlas</span>
+            </label>
+          </div>
+          <div class="rule-add-row">
+            <input type="text" id="addProtectedInput" class="ctrl-input flex-1" placeholder="Ej: obs64, valorant-win64-shipping, discord" />
+            <button class="ctrl-btn" id="addProtectedBtn">Añadir</button>
+          </div>
+          <div class="rule-list" id="protectedList"></div>
+        </section>
+
+        <section class="pane full-pane">
+          <div class="pane-head">
+            <div>
+              <h2 class="pane-title" id="lblBlacklistTitle">Apps pausables en Modo Prioridad</h2>
+              <span class="pane-sub" id="lblBlacklistSub">Se pausan al activar Modo Prioridad y se reanudan automáticamente al salir</span>
+            </div>
+          </div>
+          <div class="rule-add-row">
+            <input type="text" id="addBlacklistInput" class="ctrl-input flex-1" placeholder="Ej: onedrive, epicgameslauncher, qbittorrent" />
+            <button class="ctrl-btn" id="addBlacklistBtn">Añadir</button>
+          </div>
+          <div class="rule-list" id="blacklistList"></div>
+        </section>
+      </div>
     </main>
   </div>
 

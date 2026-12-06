@@ -82,6 +82,8 @@ namespace PingDoctorAgent
         static long _prevNicRx = -1;
         static long _prevNicTx = -1;
         static DateTime _prevSampleTime = DateTime.UtcNow;
+        static readonly Ping _netPing = new Ping();
+        static readonly Ping _gwPing = new Ping();
 
         static void Main(string[] args)
         {
@@ -330,9 +332,9 @@ namespace PingDoctorAgent
             _prevNicRx = totalRx;
             _prevNicTx = totalTx;
 
-            // 2. Ping primary target + gateway
-            int internetPingMs = PingHost(_pingTarget, 900);
-            int gatewayPingMs = !string.IsNullOrEmpty(gatewayIp) ? PingHost(gatewayIp, 500) : -1;
+            // 2. Ping primary target + gateway (reusing Ping instances)
+            int internetPingMs = PingHost(_netPing, _pingTarget, 1100, true);
+            int gatewayPingMs = !string.IsNullOrEmpty(gatewayIp) ? PingHost(_gwPing, gatewayIp, 450, false) : -1;
 
             // 3. Per-PID TCP & UDP sockets
             var pidTcpOutbound = new Dictionary<int, int>();
@@ -461,11 +463,11 @@ namespace PingDoctorAgent
             return sb.ToString();
         }
 
-        static int PingHost(string host, int timeoutMs)
+        static int PingHost(Ping ping, string host, int timeoutMs, bool retryOnce)
         {
-            try
+            for (int attempt = 0; attempt < (retryOnce ? 2 : 1); attempt++)
             {
-                using (var ping = new Ping())
+                try
                 {
                     var reply = ping.Send(host, timeoutMs);
                     if (reply != null && reply.Status == IPStatus.Success)
@@ -473,8 +475,8 @@ namespace PingDoctorAgent
                         return (int)reply.RoundtripTime;
                     }
                 }
+                catch { }
             }
-            catch { }
             return -1;
         }
 

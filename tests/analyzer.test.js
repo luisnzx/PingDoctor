@@ -112,3 +112,24 @@ test('NetworkAnalyzer detects offline state after 3 consecutive timeouts', () =>
   assert.equal(out.causeCode, 'isp_timeout');
   assert.equal(out.packetLossPct, 100);
 });
+
+test('NetworkAnalyzer does not falsely blame low-traffic process on single timeout', () => {
+  const analyzer = new NetworkAnalyzer(60);
+  for (let i = 0; i < 4; i++) {
+    analyzer.ingest({ ts: 1000 + i * 1000, pingMs: 9, gatewayPingMs: 1, rxKbps: 15, txKbps: 5, processes: [] });
+  }
+  const singleDrop = analyzer.ingest({
+    ts: 6000,
+    pingMs: -1,
+    gatewayPingMs: 0,
+    rxKbps: 21,
+    txKbps: 18,
+    processes: [
+      { pid: 999, name: 'ROB RUN', tcpOutbound: 1, udpTotal: 0, otherKbps: 35, ioKbps: 10 }
+    ]
+  });
+
+  assert.equal(singleDrop.status, 'spike');
+  assert.equal(singleDrop.causeCode, 'single_timeout');
+  assert.equal(singleDrop.topSuspect, null);
+});
