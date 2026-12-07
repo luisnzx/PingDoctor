@@ -49,6 +49,7 @@ class PingDoctorEngine extends EventEmitter {
     this._lastAutoHealAt = 0;
     this.lastAutoHealNote = '';
     this.target = options.target || '1.1.1.1';
+    this.theme = options.theme || 'obsidian';
     this.aiConfig = {
       provider: 'gemini',
       apiKey: '',
@@ -152,6 +153,7 @@ class PingDoctorEngine extends EventEmitter {
       if (!fs.existsSync(this.configPath)) return;
       const raw = JSON.parse(fs.readFileSync(this.configPath, 'utf8'));
       if (raw.target) this.target = String(raw.target);
+      if (raw.theme) this.theme = String(raw.theme);
       if (typeof raw.autoPriority === 'boolean') this.autoPriority = raw.autoPriority;
       if (typeof raw.autoHeal === 'boolean') this.autoHeal = raw.autoHeal;
       if (raw.aiConfig && typeof raw.aiConfig === 'object') {
@@ -172,6 +174,7 @@ class PingDoctorEngine extends EventEmitter {
       fs.mkdirSync(path.dirname(this.configPath), { recursive: true });
       fs.writeFileSync(this.configPath, JSON.stringify({
         target: this.target,
+        theme: this.theme,
         autoPriority: this.autoPriority,
         autoHeal: this.autoHeal,
         aiConfig: this.aiConfig,
@@ -183,11 +186,21 @@ class PingDoctorEngine extends EventEmitter {
 
   getRules() {
     return {
+      theme: this.theme,
       autoPriority: this.autoPriority,
       autoHeal: this.autoHeal,
       protectedApps: Array.from(this.protectedApps).sort(),
       throttleBlacklist: Array.from(this.throttleBlacklist).sort()
     };
+  }
+
+  setTheme(theme) {
+    const allowed = new Set(['obsidian', 'commercial', 'midnight', 'paper', 'amber']);
+    if (allowed.has(theme)) {
+      this.theme = theme;
+      this._saveConfig();
+    }
+    return this.theme;
   }
 
   setAutoHeal(enabled) {

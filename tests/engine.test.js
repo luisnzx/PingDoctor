@@ -69,5 +69,12 @@ test('PingDoctorEngine persists saved diagnostics and resolved incidents across 
   assert.equal(loaded.incidents.length, 1);
   assert.equal(loaded.incidents[0].resolved, true);
 
+  const configPath = path.join(tmpDir, 'pingdoctor-config.json');
+  const e3 = new PingDoctorEngine({ configPath });
+  assert.equal(e3.setTheme('amber'), 'amber');
+  assert.equal(e3.setTheme('invalid_theme'), 'amber');
+  const e4 = new PingDoctorEngine({ configPath });
+  assert.equal(e4.getRules().theme, 'amber');
+
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });

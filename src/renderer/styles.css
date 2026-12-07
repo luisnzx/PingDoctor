@@ -1,4 +1,5 @@
-:root {
+:root,
+:root[data-theme="obsidian"] {
   --bg: #0d0d0c;
   --surface: #141412;
   --surface-2: #1b1b18;
@@ -11,10 +12,140 @@
 
   --bone: #e5dec9;
   --bone-dim: rgba(229, 222, 201, 0.1);
+  --active-fg: #111110;
   --fault: #cf6b6b;
   --fault-dim: rgba(207, 107, 107, 0.12);
   --warn: #c9a769;
   --warn-dim: rgba(201, 167, 105, 0.12);
+  --radius: 2px;
+
+  --chart-grid: #1f1e1b;
+  --chart-axis: #615e56;
+  --chart-base: #3a3833;
+  --chart-gw: #6b685f;
+  --chart-net: #e5dec9;
+  --chart-fault: #cf6b6b;
+  --accent-chk: #c8c1b2;
+}
+
+/* 1. Commercial Pro Studio (Linear / Raycast inspired) */
+:root[data-theme="commercial"] {
+  --bg: #101319;
+  --surface: #161a23;
+  --surface-2: #1d222e;
+  --surface-hover: #242a38;
+  --border: #262c3b;
+  --border-strong: #353e52;
+  --text: #edf1f7;
+  --text-muted: #9aa5b8;
+  --text-dim: #677389;
+
+  --bone: #4f86f7;
+  --bone-dim: rgba(79, 134, 247, 0.14);
+  --active-fg: #ffffff;
+  --fault: #e56b6f;
+  --fault-dim: rgba(229, 107, 111, 0.14);
+  --warn: #e0a958;
+  --warn-dim: rgba(224, 169, 88, 0.14);
+  --radius: 5px;
+
+  --chart-grid: #1f2431;
+  --chart-axis: #677389;
+  --chart-base: #3b4459;
+  --chart-gw: #6f7c96;
+  --chart-net: #4f86f7;
+  --chart-fault: #e56b6f;
+  --accent-chk: #4f86f7;
+}
+
+/* 2. Deeper Dark (OLED Nocturno) */
+:root[data-theme="midnight"] {
+  --bg: #000000;
+  --surface: #080809;
+  --surface-2: #101013;
+  --surface-hover: #17171b;
+  --border: #1b1b1f;
+  --border-strong: #2c2c33;
+  --text: #e4e4e7;
+  --text-muted: #8b8b96;
+  --text-dim: #52525b;
+
+  --bone: #f4f4f5;
+  --bone-dim: rgba(244, 244, 245, 0.08);
+  --active-fg: #09090b;
+  --fault: #d96b6b;
+  --fault-dim: rgba(217, 107, 107, 0.12);
+  --warn: #d4a656;
+  --warn-dim: rgba(212, 166, 86, 0.12);
+  --radius: 2px;
+
+  --chart-grid: #141418;
+  --chart-axis: #52525b;
+  --chart-base: #2d2d35;
+  --chart-gw: #63636e;
+  --chart-net: #e4e4e7;
+  --chart-fault: #d96b6b;
+  --accent-chk: #a1a1aa;
+}
+
+/* 3. Light Architectural (Papel Claro) */
+:root[data-theme="paper"] {
+  --bg: #f3f2ee;
+  --surface: #ffffff;
+  --surface-2: #f7f6f2;
+  --surface-hover: #eeece5;
+  --border: #e1dfd7;
+  --border-strong: #c8c5ba;
+  --text: #1c1b18;
+  --text-muted: #5c5952;
+  --text-dim: #8a867c;
+
+  --bone: #1f2937;
+  --bone-dim: rgba(31, 41, 55, 0.08);
+  --active-fg: #ffffff;
+  --fault: #c23b3b;
+  --fault-dim: rgba(194, 59, 59, 0.1);
+  --warn: #a16207;
+  --warn-dim: rgba(161, 98, 7, 0.1);
+  --radius: 3px;
+
+  --chart-grid: #e8e6de;
+  --chart-axis: #8a867c;
+  --chart-base: #c0bdb2;
+  --chart-gw: #949085;
+  --chart-net: #1f2937;
+  --chart-fault: #c23b3b;
+  --accent-chk: #1f2937;
+}
+
+/* 4. Creative (80s Amber Phosphor Hardware Oscilloscope) */
+:root[data-theme="amber"] {
+  --bg: #0b0904;
+  --surface: #120e06;
+  --surface-2: #191408;
+  --surface-hover: #221b0b;
+  --border: #2c220d;
+  --border-strong: #473614;
+  --text: #f3b54a;
+  --text-muted: #b5832d;
+  --text-dim: #75531a;
+
+  --bone: #f7be59;
+  --bone-dim: rgba(247, 190, 89, 0.12);
+  --active-fg: #120e06;
+  --fault: #ff6b4a;
+  --fault-dim: rgba(255, 107, 74, 0.14);
+  --warn: #f59e0b;
+  --warn-dim: rgba(245, 158, 11, 0.14);
+  --radius: 0px;
+
+  --chart-grid: #221a09;
+  --chart-axis: #85601e;
+  --chart-base: #4f3a12;
+  --chart-gw: #8a6421;
+  --chart-net: #f7be59;
+  --chart-fault: #ff6b4a;
+  --accent-chk: #f7be59;
 }
 
 * {
@@ -34,7 +165,7 @@ body {
 }
 
 input[type="checkbox"] {
-  accent-color: #c8c1b2;
+  accent-color: var(--accent-chk);
 }
 
 .mono {
@@ -139,7 +270,7 @@ input[type="checkbox"] {
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 2px;
+  border-radius: var(--radius);
   padding: 5px 9px;
   font-size: 12px;
   outline: none;
@@ -189,7 +320,7 @@ input[type="checkbox"] {
 .pane {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 2px;
+  border-radius: var(--radius);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -287,7 +418,7 @@ input[type="checkbox"] {
 .prio-btn-wide {
   width: 100%;
   padding: 7px 12px;
-  border-radius: 2px;
+  border-radius: var(--radius);
   border: 1px solid var(--border-strong);
   background: var(--surface-2);
   color: var(--text);
@@ -299,7 +430,7 @@ input[type="checkbox"] {
 .prio-btn-wide.active {
   background: var(--bone);
   border-color: var(--bone);
-  color: #111110;
+  color: var(--active-fg);
 }
 .autoheal-chk { font-size: 11px; color: var(--text-dim); }
 
@@ -332,9 +463,9 @@ input[type="checkbox"] {
 .legend { display: flex; gap: 9px; font-size: 10px; color: var(--text-muted); }
 .legend-item { display: flex; align-items: center; gap: 4px; }
 .swatch { width: 9px; height: 2px; display: inline-block; }
-.swatch-net { background: var(--bone); }
-.swatch-gw { background: #6b685f; }
-.swatch-base { border-top: 1px dashed #4a4842; height: 0; }
+.swatch-net { background: var(--chart-net); }
+.swatch-gw { background: var(--chart-gw); }
+.swatch-base { border-top: 1px dashed var(--chart-base); height: 0; }
 
 .chart-wrap { flex: 1; min-height: 0; position: relative; }
 #latencyCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
@@ -648,3 +779,74 @@ input[type="checkbox"] {
   transition: opacity 0.15s ease;
 }
 .toast.show { opacity: 1; }
+
+/* Settings & Theme Cards */
+.settings-layout {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  overflow-y: auto;
+}
+.theme-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+.theme-card:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.theme-card.active { border-color: var(--bone); background: var(--bone-dim); }
+.theme-preview {
+  width: 44px;
+  height: 32px;
+  border-radius: 2px;
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+.theme-preview span { flex: 1; }
+.tp-obsidian span:nth-child(1) { background: #0d0d0c; }
+.tp-obsidian span:nth-child(2) { background: #1b1b18; }
+.tp-obsidian span:nth-child(3) { background: #e5dec9; }
+.tp-commercial span:nth-child(1) { background: #101319; }
+.tp-commercial span:nth-child(2) { background: #1d222e; }
+.tp-commercial span:nth-child(3) { background: #4f86f7; }
+.tp-midnight span:nth-child(1) { background: #000000; }
+.tp-midnight span:nth-child(2) { background: #101013; }
+.tp-midnight span:nth-child(3) { background: #f4f4f5; }
+.tp-paper span:nth-child(1) { background: #f3f2ee; }
+.tp-paper span:nth-child(2) { background: #ffffff; }
+.tp-paper span:nth-child(3) { background: #1f2937; }
+.tp-amber span:nth-child(1) { background: #0b0904; }
+.tp-amber span:nth-child(2) { background: #191408; }
+.tp-amber span:nth-child(3) { background: #f7be59; }
+.theme-meta { display: flex; flex-direction: column; gap: 2px; }
+.theme-meta strong { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.theme-meta span { font-size: 11px; color: var(--text-muted); }
+
+.prefs-list { display: flex; flex-direction: column; gap: 8px; }
+.pref-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  cursor: pointer;
+}

@@ -26,6 +26,7 @@
           Picos <span class="tab-count" id="incidentCount">0</span>
         </button>
         <button class="tab-btn" data-tab="rules" id="tabRules">Reglas</button>
+        <button class="tab-btn" data-tab="settings" id="tabSettings">Ajustes</button>
       </nav>
 
       <div class="topbar-actions">
@@ -313,6 +314,83 @@
             <button class="ctrl-btn" id="addBlacklistBtn">Añadir</button>
           </div>
           <div class="rule-list" id="blacklistList"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Tab 5: Settings & Themes -->
+    <main class="tab-panel" id="panelSettings">
+      <div class="settings-layout">
+        <section class="pane full-pane">
+          <div class="pane-head">
+            <div>
+              <h2 class="pane-title" id="lblThemeTitle">Apariencia e Interfaz</h2>
+              <span class="pane-sub" id="lblThemeSub">Elige el estilo visual de PingDoctor (sin efectos artificiales)</span>
+            </div>
+          </div>
+          <div class="theme-grid" id="themeGrid">
+            <button class="theme-card active" data-theme="obsidian">
+              <div class="theme-preview tp-obsidian"><span></span><span></span><span></span></div>
+              <div class="theme-meta">
+                <strong id="thmObsidianTitle">Grafito Editorial</strong>
+                <span id="thmObsidianDesc">Negro cálido y marfil sobrio (por defecto)</span>
+              </div>
+            </button>
+            <button class="theme-card" data-theme="commercial">
+              <div class="theme-preview tp-commercial"><span></span><span></span><span></span></div>
+              <div class="theme-meta">
+                <strong id="thmCommercialTitle">Studio Comercial</strong>
+                <span id="thmCommercialDesc">Pizarra moderna con acento azul acero</span>
+              </div>
+            </button>
+            <button class="theme-card" data-theme="midnight">
+              <div class="theme-preview tp-midnight"><span></span><span></span><span></span></div>
+              <div class="theme-meta">
+                <strong id="thmMidnightTitle">OLED Nocturno</strong>
+                <span id="thmMidnightDesc">Negro puro sin reflejos para salas oscuras</span>
+              </div>
+            </button>
+            <button class="theme-card" data-theme="paper">
+              <div class="theme-preview tp-paper"><span></span><span></span><span></span></div>
+              <div class="theme-meta">
+                <strong id="thmPaperTitle">Papel Claro</strong>
+                <span id="thmPaperDesc">Blanco limpio de alta legibilidad diurna</span>
+              </div>
+            </button>
+            <button class="theme-card" data-theme="amber">
+              <div class="theme-preview tp-amber"><span></span><span></span><span></span></div>
+              <div class="theme-meta">
+                <strong id="thmAmberTitle">Osciloscopio Ámbar</strong>
+                <span id="thmAmberDesc">Instrumento de laboratorio fósforo años 80</span>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <section class="pane full-pane">
+          <div class="pane-head">
+            <div>
+              <h2 class="pane-title" id="lblPrefTitle">Preferencias generales</h2>
+              <span class="pane-sub" id="lblPrefSub">Comportamiento de automatización, idioma y servidor</span>
+            </div>
+          </div>
+          <div class="prefs-list">
+            <label class="pref-item">
+              <span id="lblPrefAutoPrio">Activar Modo Prioridad automáticamente al abrir un juego o llamada</span>
+              <input type="checkbox" id="settingsAutoPrioChk" />
+            </label>
+            <label class="pref-item">
+              <span id="lblPrefAutoHeal">Auto-resolver picos de latencia pausando apps en 2º plano</span>
+              <input type="checkbox" id="settingsAutoHealChk" />
+            </label>
+            <div class="pref-item">
+              <span id="lblPrefLang">Idioma de la interfaz</span>
+              <select id="settingsLangSelect" class="ctrl-select">
+                <option value="es">Español</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+          </div>
         </section>
       </div>
     </main>

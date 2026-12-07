@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('pingDoctor', {
   getRules: () => ipcRenderer.invoke('engine:getRules'),
   setAutoPriority: (enabled) => ipcRenderer.invoke('engine:setAutoPriority', enabled),
   setAutoHeal: (enabled) => ipcRenderer.invoke('engine:setAutoHeal', enabled),
+  setTheme: (theme) => ipcRenderer.invoke('engine:setTheme', theme),
   addBlacklist: (name) => ipcRenderer.invoke('engine:addBlacklist', name),
   removeBlacklist: (name) => ipcRenderer.invoke('engine:removeBlacklist', name),
   runDeepAudit: () => ipcRenderer.invoke('engine:runDeepAudit'),

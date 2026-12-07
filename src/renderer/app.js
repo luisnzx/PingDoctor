@@ -6,6 +6,24 @@ const I18N = {
     tabDiagnostics: 'Diagnóstico',
     tabIncidents: 'Picos',
     tabRules: 'Reglas',
+    tabSettings: 'Ajustes',
+    lblThemeTitle: 'Apariencia e Interfaz',
+    lblThemeSub: 'Elige el estilo visual de PingDoctor (sin efectos artificiales)',
+    lblPrefTitle: 'Preferencias generales',
+    lblPrefSub: 'Comportamiento de automatización, idioma y servidor',
+    lblPrefAutoPrio: 'Activar Modo Prioridad automáticamente al abrir un juego o llamada',
+    lblPrefAutoHeal: 'Auto-resolver picos de latencia pausando apps en 2º plano',
+    lblPrefLang: 'Idioma de la interfaz',
+    thmObsidianTitle: 'Grafito Editorial',
+    thmObsidianDesc: 'Negro cálido y marfil sobrio (por defecto)',
+    thmCommercialTitle: 'Studio Comercial',
+    thmCommercialDesc: 'Pizarra moderna con acento azul acero',
+    thmMidnightTitle: 'OLED Nocturno',
+    thmMidnightDesc: 'Negro puro sin reflejos para salas oscuras',
+    thmPaperTitle: 'Papel Claro',
+    thmPaperDesc: 'Blanco limpio de alta legibilidad diurna',
+    thmAmberTitle: 'Osciloscopio Ámbar',
+    thmAmberDesc: 'Instrumento de laboratorio fósforo años 80',
     priorityMode: 'Modo Prioridad',
     priorityOn: 'Prioridad: ACTIVA',
     lblAutoHealInline: 'Auto-resolver si sube latencia',
@@ -121,6 +139,24 @@ const I18N = {
     tabDiagnostics: 'Diagnostics',
     tabIncidents: 'Spikes',
     tabRules: 'Rules',
+    tabSettings: 'Settings',
+    lblThemeTitle: 'Appearance & Interface',
+    lblThemeSub: 'Choose PingDoctor visual theme (no gimmicky gradients)',
+    lblPrefTitle: 'General Preferences',
+    lblPrefSub: 'Automation behavior, language, and server settings',
+    lblPrefAutoPrio: 'Automatically enable Priority Mode when a game or call opens',
+    lblPrefAutoHeal: 'Auto-resolve latency spikes by pausing background hogs',
+    lblPrefLang: 'Interface language',
+    thmObsidianTitle: 'Editorial Graphite',
+    thmObsidianDesc: 'Warm charcoal & muted ivory (default)',
+    thmCommercialTitle: 'Commercial Studio',
+    thmCommercialDesc: 'Modern slate surface with steel-blue accent',
+    thmMidnightTitle: 'Midnight OLED',
+    thmMidnightDesc: 'Pure pitch black for dark rooms',
+    thmPaperTitle: 'Daylight Paper',
+    thmPaperDesc: 'Clean high-contrast light paper interface',
+    thmAmberTitle: 'Amber Oscilloscope',
+    thmAmberDesc: '1980s amber-phosphor lab instrument',
     priorityMode: 'Priority Mode',
     priorityOn: 'Priority: ON',
     lblAutoHealInline: 'Auto-resolve latency spikes',
@@ -245,15 +281,33 @@ let gatewayOptionAdded = false;
 
 const el = (id) => document.getElementById(id);
 
+function applyTheme(theme) {
+  const valid = ['obsidian', 'commercial', 'midnight', 'paper', 'amber'];
+  const chosen = valid.includes(theme) ? theme : 'obsidian';
+  document.documentElement.setAttribute('data-theme', chosen);
+  localStorage.setItem('pingdoctor.theme', chosen);
+  document.querySelectorAll('.theme-card').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.theme === chosen);
+  });
+  if (latestSample && activeTab === 'monitor') drawChart(latestSample);
+}
+
 function switchToTab(tabName) {
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.tab === tabName);
   });
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   activeTab = tabName;
-  const map = { monitor: 'panelMonitor', diagnostics: 'panelDiagnostics', incidents: 'panelIncidents', rules: 'panelRules' };
+  const map = {
+    monitor: 'panelMonitor',
+    diagnostics: 'panelDiagnostics',
+    incidents: 'panelIncidents',
+    rules: 'panelRules',
+    settings: 'panelSettings'
+  };
   el(map[activeTab]).classList.add('active');
   if (activeTab === 'rules') renderRules();
+  else if (activeTab === 'settings') renderSettingsPanel();
   else if (activeTab === 'diagnostics') {
     loadAiConfigUi();
     renderSavedDiagnostics();
@@ -383,6 +437,25 @@ function applyTranslations() {
   el('tabDiagnostics').textContent = t.tabDiagnostics;
   el('tabIncidents').firstChild.textContent = t.tabIncidents + ' ';
   el('tabRules').textContent = t.tabRules;
+  el('tabSettings').textContent = t.tabSettings;
+  el('lblThemeTitle').textContent = t.lblThemeTitle;
+  el('lblThemeSub').textContent = t.lblThemeSub;
+  el('lblPrefTitle').textContent = t.lblPrefTitle;
+  el('lblPrefSub').textContent = t.lblPrefSub;
+  el('lblPrefAutoPrio').textContent = t.lblPrefAutoPrio;
+  el('lblPrefAutoHeal').textContent = t.lblPrefAutoHeal;
+  el('lblPrefLang').textContent = t.lblPrefLang;
+  el('thmObsidianTitle').textContent = t.thmObsidianTitle;
+  el('thmObsidianDesc').textContent = t.thmObsidianDesc;
+  el('thmCommercialTitle').textContent = t.thmCommercialTitle;
+  el('thmCommercialDesc').textContent = t.thmCommercialDesc;
+  el('thmMidnightTitle').textContent = t.thmMidnightTitle;
+  el('thmMidnightDesc').textContent = t.thmMidnightDesc;
+  el('thmPaperTitle').textContent = t.thmPaperTitle;
+  el('thmPaperDesc').textContent = t.thmPaperDesc;
+  el('thmAmberTitle').textContent = t.thmAmberTitle;
+  el('thmAmberDesc').textContent = t.thmAmberDesc;
+  el('settingsLangSelect').value = lang;
   el('lblInternetPing').textContent = t.lblInternetPing;
   el('lblActiveGame').textContent = t.lblActiveGame;
   el('lblAutoHealInline').textContent = t.lblAutoHealInline;
@@ -467,10 +540,18 @@ function drawChart(sample) {
   const peak = allVals.length ? Math.max(...allVals) : 20;
   const maxVal = Math.max(25, Math.ceil((peak * 1.45) / 5) * 5);
 
-  ctx.strokeStyle = '#1f1e1b';
+  const cs = getComputedStyle(document.documentElement);
+  const cGrid = cs.getPropertyValue('--chart-grid').trim() || '#1f1e1b';
+  const cAxis = cs.getPropertyValue('--chart-axis').trim() || '#615e56';
+  const cBase = cs.getPropertyValue('--chart-base').trim() || '#3a3833';
+  const cGw = cs.getPropertyValue('--chart-gw').trim() || '#6b685f';
+  const cNet = cs.getPropertyValue('--chart-net').trim() || '#e5dec9';
+  const cFault = cs.getPropertyValue('--chart-fault').trim() || '#cf6b6b';
+
+  ctx.strokeStyle = cGrid;
   ctx.lineWidth = 1;
   ctx.font = '10px Consolas, monospace';
-  ctx.fillStyle = '#615e56';
+  ctx.fillStyle = cAxis;
   for (let i = 0; i <= 2; i++) {
     const val = Math.round((maxVal / 2) * (2 - i));
     const y = padT + (plotH * i) / 2;
@@ -485,7 +566,7 @@ function drawChart(sample) {
     const by = padT + plotH - Math.min(1, sample.baselinePingMs / maxVal) * plotH;
     ctx.save();
     ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = '#3a3833';
+    ctx.strokeStyle = cBase;
     ctx.beginPath();
     ctx.moveTo(padL, by);
     ctx.lineTo(w - padR, by);
@@ -518,8 +599,8 @@ function drawChart(sample) {
     ctx.stroke();
   };
 
-  drawSeries(p => p.gatewayPingMs, '#6b685f', 1.2);
-  const netColor = (sample.status === 'spike' || sample.status === 'offline') ? '#cf6b6b' : '#e5dec9';
+  drawSeries(p => p.gatewayPingMs, cGw, 1.2);
+  const netColor = (sample.status === 'spike' || sample.status === 'offline') ? cFault : cNet;
   drawSeries(p => p.pingMs, netColor, 1.7);
 
   if (hoverIndex >= 0 && hoverIndex < hist.length) {
@@ -809,6 +890,15 @@ function renderAudit(audit) {
   }).join('');
 
   container.innerHTML = specsHtml + findingsHtml;
+}
+
+async function renderSettingsPanel() {
+  const rules = await window.pingDoctor.getRules();
+  if (!rules) return;
+  el('settingsAutoPrioChk').checked = Boolean(rules.autoPriority);
+  el('settingsAutoHealChk').checked = Boolean(rules.autoHeal);
+  el('settingsLangSelect').value = lang;
+  if (rules.theme) applyTheme(rules.theme);
 }
 
 async function renderRules() {
@@ -1298,8 +1388,34 @@ window.addEventListener('resize', () => {
   if (latestSample && activeTab === 'monitor') drawChart(latestSample);
 });
 
+el('themeGrid').addEventListener('click', async (e) => {
+  const card = e.target.closest('.theme-card[data-theme]');
+  if (!card) return;
+  const theme = card.dataset.theme;
+  applyTheme(theme);
+  await window.pingDoctor.setTheme(theme);
+});
+
+el('settingsAutoPrioChk').addEventListener('change', async (e) => {
+  await window.pingDoctor.setAutoPriority(e.target.checked);
+});
+
+el('settingsAutoHealChk').addEventListener('change', async (e) => {
+  await window.pingDoctor.setAutoHeal(e.target.checked);
+  el('autoHealInlineChk').checked = e.target.checked;
+});
+
+el('settingsLangSelect').addEventListener('change', (e) => {
+  lang = e.target.value;
+  applyTranslations();
+});
+
 initSplitter();
+applyTheme(localStorage.getItem('pingdoctor.theme') || 'obsidian');
 applyTranslations();
+window.pingDoctor.getRules().then(r => {
+  if (r && r.theme) applyTheme(r.theme);
+});
 window.pingDoctor.getSnapshot().then(snap => {
   if (snap) renderSample(snap);
 });

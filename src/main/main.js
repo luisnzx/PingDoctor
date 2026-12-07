@@ -119,6 +119,7 @@ function setupIpc() {
   ipcMain.handle('engine:getRules', () => engine ? engine.getRules() : null);
   ipcMain.handle('engine:setAutoPriority', (_e, enabled) => engine ? engine.setAutoPriority(enabled) : null);
   ipcMain.handle('engine:setAutoHeal', (_e, enabled) => engine ? engine.setAutoHeal(enabled) : null);
+  ipcMain.handle('engine:setTheme', (_e, theme) => engine ? engine.setTheme(theme) : 'obsidian');
   ipcMain.handle('engine:addBlacklist', (_e, name) => engine ? engine.addBlacklistApp(name) : null);
   ipcMain.handle('engine:removeBlacklist', (_e, name) => engine ? engine.removeBlacklistApp(name) : null);
   ipcMain.handle('engine:runDeepAudit', () => engine ? engine.runDeepAudit() : null);
