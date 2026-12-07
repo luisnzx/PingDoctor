@@ -39,7 +39,8 @@ const I18N = {
     lblAiTitle: 'Diagnóstico asistido por IA (Gemini / Local)',
     lblAiSub: 'Envía telemetría real de Ethernet, tráfico del router, archivos y procesos para diagnóstico experto',
     detectOllamaBtn: 'Detectar Ollama local',
-    askAiBtn: 'Analizar con IA',
+    newAiChatBtn: 'Nueva',
+    askAiBtn: 'Enviar',
     lblAiEmpty: 'Configura Gemini (con tu API key) o usa Ollama local para analizar tus datos reales de sistema, Ethernet y router.',
     lblIncTitle: 'Registro de picos y cortes',
     lblIncSub: 'Guardados automáticamente entre sesiones — haz clic en cualquier pico para diagnosticarlo',
@@ -152,7 +153,8 @@ const I18N = {
     lblAiTitle: 'AI-Assisted Diagnostics (Gemini / Local)',
     lblAiSub: 'Sends real Ethernet, router traffic, system file, and process telemetry for root-cause analysis',
     detectOllamaBtn: 'Detect local Ollama',
-    askAiBtn: 'Analyze with AI',
+    newAiChatBtn: 'New',
+    askAiBtn: 'Send',
     lblAiEmpty: 'Configure Gemini (API key) or local Ollama to analyze real system, Ethernet, and router data.',
     lblIncTitle: 'Latency Spike & Drop Log',
     lblIncSub: 'Saved automatically across sessions — click any spike to diagnose and resolve it',
@@ -233,6 +235,7 @@ let lang = 'es';
 let activeTab = 'monitor';
 let latestSample = null;
 let latestAudit = null;
+let aiChatHistory = [];
 let selectedPid = null;
 let selectedIncidentId = null;
 let hoverIndex = -1;
@@ -256,10 +259,49 @@ function switchToTab(tabName) {
   else if (latestSample) renderSample(latestSample);
 }
 
+function formatSimpleMarkdown(text) {
+  return escapeHtml(text)
+    .replace(/^###\s+(.+)$/gm, '<strong>$1</strong>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+
+function renderAiChat(pendingQuestion = '') {
+  const box = el('aiOutputBox');
+  const items = [...aiChatHistory];
+  if (pendingQuestion) {
+    items.push({ role: 'user', content: pendingQuestion });
+    items.push({
+      role: 'assistant',
+      content: lang === 'es' ? 'Analizando telemetría y generando respuesta...' : 'Analyzing telemetry and thinking...'
+    });
+  }
+
+  if (!items.length) {
+    box.innerHTML = `<p class="inspector-empty">${escapeHtml(I18N[lang].lblAiEmpty)}</p>`;
+    return;
+  }
+
+  box.innerHTML = items.map(m => {
+    const isUser = m.role === 'user';
+    const roleLabel = isUser ? (lang === 'es' ? 'Tú' : 'You') : 'PingDoctor IA';
+    return `
+      <div class="ai-msg ${isUser ? 'ai-msg-user' : 'ai-msg-assistant'}">
+        <span class="ai-msg-role mono">${escapeHtml(roleLabel)}</span>
+        <div class="ai-msg-body">${formatSimpleMarkdown(m.content)}</div>
+      </div>
+    `;
+  }).join('');
+
+  box.scrollTop = box.scrollHeight;
+}
+
 async function openContextDiagnostics({ pid = null, incidentId = null, prefillAi = '' }) {
   switchToTab('diagnostics');
   showToast(I18N[lang].toastAuditRunning);
   if (prefillAi) {
+    aiChatHistory = [];
+    renderAiChat();
     el('aiQuestionInput').value = prefillAi;
   }
   const res = await window.pingDoctor.diagnoseContext({ pid, incidentId, lang });
@@ -366,6 +408,7 @@ function applyTranslations() {
   el('lblAiTitle').textContent = t.lblAiTitle;
   el('lblAiSub').textContent = t.lblAiSub;
   el('detectOllamaBtn').textContent = t.detectOllamaBtn;
+  el('newAiChatBtn').textContent = t.newAiChatBtn;
   el('askAiBtn').textContent = t.askAiBtn;
   el('lblIncTitle').textContent = t.lblIncTitle;
   el('lblIncSub').textContent = t.lblIncSub;
@@ -1014,8 +1057,15 @@ el('savedDiagnosticsList').addEventListener('click', async (e) => {
   const found = (hist && hist.savedDiagnostics || []).find(d => d.id === item.dataset.savedId);
   if (!found) return;
   if (found.audit) renderAudit(found.audit);
-  if (found.aiAnswer) {
-    el('aiOutputBox').textContent = found.aiAnswer;
+  if (Array.isArray(found.aiMessages) && found.aiMessages.length) {
+    aiChatHistory = found.aiMessages;
+    renderAiChat();
+  } else if (found.aiAnswer) {
+    aiChatHistory = [
+      { role: 'user', content: found.title || 'Diagnóstico' },
+      { role: 'assistant', content: found.aiAnswer }
+    ];
+    renderAiChat();
   }
 });
 
@@ -1053,30 +1103,57 @@ el('detectOllamaBtn').addEventListener('click', async () => {
   }
 });
 
-el('askAiBtn').addEventListener('click', async () => {
+async function sendAiTurn() {
   saveAiConfigFromUi();
-  const out = el('aiOutputBox');
+  const input = el('aiQuestionInput');
+  const q = input.value.trim();
+  const effectiveQ = q || (aiChatHistory.length === 0 ? (lang === 'es' ? 'Diagnostica mi conexión actual y dime cómo optimizar mi latencia.' : 'Diagnose my current connection and tell me how to optimize latency.') : '');
+  if (!effectiveQ) return;
+
+  input.value = '';
   const fixesRow = el('aiFixesRow');
-  out.textContent = lang === 'es' ? 'Recopilando datos del sistema, Ethernet y router y consultando IA...' : 'Collecting system, Ethernet, and router data and querying AI...';
   fixesRow.innerHTML = '';
+  renderAiChat(effectiveQ);
 
   try {
     const res = await window.pingDoctor.diagnoseWithAi({
-      question: el('aiQuestionInput').value.trim(),
+      question: effectiveQ,
+      messages: aiChatHistory,
       audit: latestAudit,
       lang
     });
     if (res && res.audit) renderAudit(res.audit);
-    out.textContent = (res && res.answer) ? res.answer : 'No response';
-    renderSavedDiagnostics();
+    if (res && Array.isArray(res.messages)) {
+      aiChatHistory = res.messages;
+    } else if (res && res.answer) {
+      aiChatHistory.push({ role: 'user', content: effectiveQ });
+      aiChatHistory.push({ role: 'assistant', content: res.answer });
+    }
+    renderAiChat();
     if (res && Array.isArray(res.suggestedFixes) && res.suggestedFixes.length) {
       fixesRow.innerHTML = res.suggestedFixes.map(f =>
         `<button class="ctrl-btn ctrl-btn-sm ctrl-btn-accent" data-fix="${escapeHtml(f)}">${escapeHtml(I18N[lang].applyFix)}: ${escapeHtml(f)}</button>`
       ).join('');
     }
+    renderSavedDiagnostics();
   } catch (err) {
-    out.textContent = `Error: ${err.message}`;
+    aiChatHistory.push({ role: 'user', content: effectiveQ });
+    aiChatHistory.push({ role: 'assistant', content: `Error: ${err.message}` });
+    renderAiChat();
   }
+}
+
+el('askAiBtn').addEventListener('click', sendAiTurn);
+el('aiQuestionInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendAiTurn();
+  }
+});
+el('newAiChatBtn').addEventListener('click', () => {
+  aiChatHistory = [];
+  el('aiFixesRow').innerHTML = '';
+  renderAiChat();
 });
 
 el('aiFixesRow').addEventListener('click', async (e) => {

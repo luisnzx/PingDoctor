@@ -364,16 +364,21 @@ async function detectLocalAi(ollamaUrl = 'http://127.0.0.1:11434') {
   }
 }
 
-async function runAiDiagnosis({ provider = 'gemini', apiKey = '', model = '', localUrl = 'http://127.0.0.1:11434', question = '', audit = null, snapshot = null, lang = 'es' }) {
+async function runAiDiagnosis({ provider = 'gemini', apiKey = '', model = '', localUrl = 'http://127.0.0.1:11434', question = '', messages = [], audit = null, snapshot = null, lang = 'es' }) {
   const realAudit = audit || await collectDeepAudit(snapshot);
   const systemPrompt = lang === 'es'
     ? 'Eres el módulo de diagnóstico experto de PingDoctor. Analiza exclusivamente los datos reales del sistema, adaptador Ethernet/Wi-Fi, estadísticas NIC, saltos del router, DNS, archivo hosts, servicios de Windows y procesos activos adjuntos. Da una explicación clara, directa y técnica sin relleno, indicando la causa más probable y pasos concretos. Si procede aplicar una acción integrada de PingDoctor, incluye al final las etiquetas exactas entre corchetes que apliquen: [FIX:PRIORITY_ON], [FIX:FLUSH_DNS], [FIX:PAUSE_HOGS].'
     : 'You are the expert network diagnostic engine inside PingDoctor. Analyze only the attached real Windows system, Ethernet/Wi-Fi adapter, NIC counters, router hops, DNS, hosts file, Windows services, and live process telemetry. Give a concise, technical diagnosis and actionable fix steps without fluff. If a built-in PingDoctor action helps, include any applicable tags at the end: [FIX:PRIORITY_ON], [FIX:FLUSH_DNS], [FIX:PAUSE_HOGS].';
 
-  const userContent = JSON.stringify({
-    question: question || (lang === 'es' ? 'Diagnostica mi conexión actual y dime cómo optimizar mi latencia.' : 'Diagnose my current connection and tell me how to optimize latency.'),
-    audit: realAudit
-  }, null, 2);
+  const defaultQ = lang === 'es'
+    ? 'Diagnostica mi conexión actual y dime cómo optimizar mi latencia.'
+    : 'Diagnose my current connection and tell me how to optimize latency.';
+
+  const history = Array.isArray(messages) ? messages.filter(m => m && m.content) : [];
+  const nextQuestion = String(question || '').trim() || (history.length === 0 ? defaultQ : '');
+  const fullTurns = nextQuestion ? [...history, { role: 'user', content: nextQuestion }] : history;
+
+  const auditContextJson = JSON.stringify({ audit: realAudit }, null, 2);
 
   let answer = '';
 
@@ -384,9 +389,20 @@ async function runAiDiagnosis({ provider = 'gemini', apiKey = '', model = '', lo
     }
     const targetModel = String(model || 'gemini-2.5-flash').trim();
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+
+    const contents = fullTurns.map((m, idx) => {
+      const text = idx === 0
+        ? `Question: ${m.content}\n\nReal System & Network Audit:\n${auditContextJson}`
+        : m.content;
+      return {
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text }]
+      };
+    });
+
     const res = await httpRequestJson(url, 'POST', {}, {
       systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: 'user', parts: [{ text: userContent }] }],
+      contents,
       generationConfig: { temperature: 0.25 }
     }, 25000);
 
@@ -395,13 +411,18 @@ async function runAiDiagnosis({ provider = 'gemini', apiKey = '', model = '', lo
   } else {
     const cleanBase = String(localUrl || 'http://127.0.0.1:11434').replace(/\/+$/, '');
     const targetModel = String(model || 'llama3.1').trim();
+    const ollamaMessages = [
+      { role: 'system', content: systemPrompt },
+      ...fullTurns.map((m, idx) => ({
+        role: m.role === 'assistant' ? 'assistant' : 'user',
+        content: idx === 0 ? `Question: ${m.content}\n\nReal System & Network Audit:\n${auditContextJson}` : m.content
+      }))
+    ];
+
     const res = await httpRequestJson(`${cleanBase}/api/chat`, 'POST', {}, {
       model: targetModel,
       stream: false,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userContent }
-      ]
+      messages: ollamaMessages
     }, 45000);
     answer = (res && res.message && res.message.content) ? String(res.message.content).trim() : '';
   }
@@ -411,9 +432,13 @@ async function runAiDiagnosis({ provider = 'gemini', apiKey = '', model = '', lo
   if (answer.includes('[FIX:FLUSH_DNS]')) suggestedFixes.push('flush_dns');
   if (answer.includes('[FIX:PAUSE_HOGS]')) suggestedFixes.push('pause_hogs_and_priority');
 
+  const cleanAnswer = answer.replace(/\[FIX:[A-Z_]+\]/g, '').trim();
+  const updatedMessages = [...fullTurns, { role: 'assistant', content: cleanAnswer }];
+
   return {
     ok: true,
-    answer: answer.replace(/\[FIX:[A-Z_]+\]/g, '').trim(),
+    answer: cleanAnswer,
+    messages: updatedMessages,
     suggestedFixes: Array.from(new Set(suggestedFixes)),
     audit: realAudit
   };

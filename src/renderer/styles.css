@@ -483,8 +483,48 @@ input[type="checkbox"] {
   padding: 10px 12px;
   font-size: 12px;
   line-height: 1.5;
-  white-space: pre-wrap;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   user-select: text;
+}
+.ai-input-row {
+  margin-top: 8px;
+  margin-bottom: 0;
+}
+.ai-msg {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ai-msg-user {
+  border-left: 2px solid var(--bone);
+  background: rgba(229, 222, 201, 0.04);
+}
+.ai-msg-assistant {
+  border-left: 2px solid var(--border-strong);
+}
+.ai-msg-role {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+.ai-msg-body {
+  white-space: pre-wrap;
+  color: var(--text);
+}
+.ai-msg-body strong { color: var(--bone); }
+.ai-msg-body code {
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 11px;
+  background: var(--bg);
+  padding: 1px 4px;
+  border: 1px solid var(--border);
 }
 .ai-fixes-row {
   display: flex;

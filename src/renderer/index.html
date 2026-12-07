@@ -200,7 +200,10 @@
               <h2 class="pane-title" id="lblAiTitle">Diagnóstico asistido por IA (Gemini / Local)</h2>
               <span class="pane-sub" id="lblAiSub">Envía telemetría real de Ethernet, tráfico del router, archivos y procesos para diagnóstico experto</span>
             </div>
-            <button class="ctrl-btn ctrl-btn-sm" id="detectOllamaBtn">Detectar Ollama local</button>
+            <div class="table-controls">
+              <button class="ctrl-btn ctrl-btn-sm" id="newAiChatBtn">Nueva</button>
+              <button class="ctrl-btn ctrl-btn-sm" id="detectOllamaBtn">Detectar Ollama local</button>
+            </div>
           </div>
 
           <div class="ai-config-grid">
@@ -213,15 +216,15 @@
             <input type="text" id="aiLocalUrlInput" class="ctrl-input mono" placeholder="http://127.0.0.1:11434" />
           </div>
 
-          <div class="rule-add-row">
-            <input type="text" id="aiQuestionInput" class="ctrl-input flex-1" placeholder="Ej: ¿Por qué me va a 100 Mbps o tengo picos en el juego?" />
-            <button class="ctrl-btn ctrl-btn-accent" id="askAiBtn">Analizar con IA</button>
-          </div>
-
           <div class="ai-output-box" id="aiOutputBox">
             <p class="inspector-empty" id="lblAiEmpty">Configura Gemini (con tu API key) o usa Ollama local para analizar tus datos reales de sistema, Ethernet y router.</p>
           </div>
           <div class="ai-fixes-row" id="aiFixesRow"></div>
+
+          <div class="rule-add-row ai-input-row">
+            <input type="text" id="aiQuestionInput" class="ctrl-input flex-1" placeholder="Pregunta sobre tu latencia, Ethernet, router o haz una repregunta..." />
+            <button class="ctrl-btn ctrl-btn-accent" id="askAiBtn">Enviar</button>
+          </div>
 
           <div class="saved-diag-wrap">
             <div class="pane-head saved-head">

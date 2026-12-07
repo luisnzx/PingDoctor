@@ -110,6 +110,7 @@ class PingDoctorEngine extends EventEmitter {
       summary: String(entry.summary || ''),
       audit: entry.audit || null,
       aiAnswer: entry.aiAnswer || '',
+      aiMessages: Array.isArray(entry.aiMessages) ? entry.aiMessages : [],
       provider: entry.provider || '',
       model: entry.model || ''
     };
@@ -220,21 +221,24 @@ class PingDoctorEngine extends EventEmitter {
     return detectLocalAi(this.aiConfig.localUrl);
   }
 
-  async diagnoseWithAi({ question, audit, lang }) {
+  async diagnoseWithAi({ question, messages, audit, lang }) {
     const res = await runAiDiagnosis({
       ...this.aiConfig,
       question,
+      messages,
       audit,
       snapshot: this.lastSnapshot,
       lang
     });
     if (res && res.ok) {
+      const firstUser = (res.messages && res.messages.find(m => m.role === 'user')) || null;
       this.saveDiagnosticEntry({
         type: 'ai',
-        title: question || 'Diagnóstico IA',
-        summary: `${this.aiConfig.provider} · ${this.aiConfig.model}`,
+        title: (firstUser && firstUser.content) || question || 'Diagnóstico IA',
+        summary: `${this.aiConfig.provider} · ${this.aiConfig.model} (${res.messages.length} msgs)`,
         audit: res.audit,
         aiAnswer: res.answer,
+        aiMessages: res.messages,
         provider: this.aiConfig.provider,
         model: this.aiConfig.model
       });
