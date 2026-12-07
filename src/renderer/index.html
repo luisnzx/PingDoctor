@@ -14,7 +14,10 @@
       <div class="brand">
         <img src="../../assets/logo.png" alt="PingDoctor" class="brand-logo" />
         <div>
-          <h1 class="brand-title">PingDoctor</h1>
+          <div class="brand-line">
+            <h1 class="brand-title">PingDoctor</h1>
+            <button class="link-warn-btn hidden mono" id="linkWarnBtn" title="Enlace negociado a 100 Mbps">100 Mbps</button>
+          </div>
           <span class="brand-sub mono" id="nicLabel">Detectando adaptador...</span>
         </div>
       </div>
@@ -35,6 +38,7 @@
           <option value="8.8.8.8">8.8.8.8 · Google</option>
           <option value="9.9.9.9">9.9.9.9 · Quad9</option>
         </select>
+        <button id="hudToggleBtn" class="ctrl-btn">HUD</button>
         <button id="flushDnsBtn" class="ctrl-btn">Flush DNS</button>
         <button id="langBtn" class="ctrl-btn">ES</button>
       </div>
@@ -184,14 +188,18 @@
               <h2 class="pane-title" id="lblDeepAuditTitle">Auditoría de Sistema, Ethernet y Router</h2>
               <span class="pane-sub" id="lblDeepAuditSub">Inspecciona enlace físico, errores NIC, saltos del router, DNS, servicios y archivo hosts</span>
             </div>
-            <div class="table-controls">
-              <button class="ctrl-btn ctrl-btn-accent" id="runAuditBtn">Diagnosticar sistema y red</button>
-              <button class="ctrl-btn" id="runBufferbloatBtn">Test Bufferbloat</button>
-              <button class="ctrl-btn" id="autoFixAllBtn">Resolver problemas seguros</button>
+            <div class="table-controls diag-btn-bar">
+              <button class="ctrl-btn ctrl-btn-accent" id="runAuditBtn">Auditar</button>
+              <button class="ctrl-btn" id="runBufferbloatBtn">Bufferbloat</button>
+              <button class="ctrl-btn" id="runDnsBenchBtn">Test DNS</button>
+              <button class="ctrl-btn" id="runIspReportBtn">Informe ISP</button>
+              <button class="ctrl-btn" id="autoFixAllBtn">Resolver</button>
             </div>
           </div>
 
           <div class="bufferbloat-card hidden" id="bufferbloatCard"></div>
+          <div class="bufferbloat-card hidden" id="dnsBenchCard"></div>
+          <div class="bufferbloat-card hidden" id="ispReportCard"></div>
           <div class="audit-scroll" id="auditResults">
             <p class="inspector-empty" id="lblAuditEmpty">Pulsa "Diagnosticar sistema y red" para analizar adaptador Ethernet/Wi-Fi, saltos al router, DNS, servicios y procesos.</p>
           </div>

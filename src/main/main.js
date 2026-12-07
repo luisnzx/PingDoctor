@@ -6,8 +6,10 @@ const fs = require('fs');
 const { PingDoctorEngine } = require('./engine');
 
 let mainWindow = null;
+let hudWindow = null;
 let tray = null;
 let engine = null;
+let currentLang = 'es';
 let isQuitting = false;
 
 function resolveAssetPath(filename) {
@@ -33,27 +35,16 @@ function createTrayIcon() {
   }
   const size = 16;
   const buf = Buffer.alloc(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const idx = (y * size + x) * 4;
-      const dist = Math.hypot(x - 7.5, y - 7.5);
-      if (dist <= 6.5 && dist >= 4.2) {
-        buf[idx] = 16; buf[idx + 1] = 185; buf[idx + 2] = 129; buf[idx + 3] = 255;
-      } else {
-        buf[idx + 3] = 0;
-      }
-    }
-  }
   return nativeImage.createFromBuffer(buf, { width: size, height: size });
 }
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1200,
-    height: 780,
+    width: 1220,
+    height: 800,
     minWidth: 960,
     minHeight: 640,
-    backgroundColor: '#0F0F0E',
+    backgroundColor: '#0d0d0c',
     title: 'PingDoctor',
     icon: resolveAssetPath('icon.ico'),
     autoHideMenuBar: true,
@@ -74,32 +65,100 @@ function createWindow() {
   });
 }
 
+function createHudWindow() {
+  if (hudWindow && !hudWindow.isDestroyed()) {
+    hudWindow.show();
+    hudWindow.focus();
+    return;
+  }
+
+  hudWindow = new BrowserWindow({
+    width: 310,
+    height: 76,
+    frame: false,
+    alwaysOnTop: true,
+    resizable: false,
+    skipTaskbar: true,
+    backgroundColor: '#0d0d0c',
+    title: 'PingDoctor HUD',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  hudWindow.setAlwaysOnTop(true, 'screen-saver');
+  hudWindow.loadFile(path.join(__dirname, '..', 'renderer', 'hud.html'));
+  hudWindow.on('closed', () => {
+    hudWindow = null;
+  });
+}
+
+function toggleHudWindow() {
+  if (hudWindow && !hudWindow.isDestroyed()) {
+    hudWindow.close();
+    return false;
+  }
+  createHudWindow();
+  return true;
+}
+
+function broadcastUiSync() {
+  const payload = {
+    theme: engine ? engine.theme : 'obsidian',
+    lang: currentLang
+  };
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('ui:sync', payload);
+  }
+  if (hudWindow && !hudWindow.isDestroyed()) {
+    hudWindow.webContents.send('ui:sync', payload);
+  }
+}
+
+function rebuildTrayMenu() {
+  if (!tray) return;
+  const priorityActive = engine ? engine.priorityMode : false;
+  const hudOpen = Boolean(hudWindow && !hudWindow.isDestroyed());
+  const isEs = currentLang === 'es';
+  const menu = Menu.buildFromTemplate([
+    {
+      label: isEs ? 'Abrir PingDoctor' : 'Open PingDoctor',
+      click: () => { if (mainWindow) { mainWindow.show(); mainWindow.focus(); } }
+    },
+    {
+      label: hudOpen
+        ? (isEs ? 'Ocultar Mini HUD' : 'Hide Mini HUD')
+        : (isEs ? 'Mostrar Mini HUD' : 'Show Mini HUD'),
+      click: () => { toggleHudWindow(); rebuildTrayMenu(); }
+    },
+    {
+      label: priorityActive
+        ? (isEs ? 'Desactivar Modo Prioridad' : 'Disable Priority Mode')
+        : (isEs ? 'Activar Modo Prioridad' : 'Enable Priority Mode'),
+      click: () => {
+        if (engine) engine.setPriorityMode(!engine.priorityMode);
+        rebuildTrayMenu();
+      }
+    },
+    { type: 'separator' },
+    {
+      label: isEs ? 'Salir y restaurar todo' : 'Quit & restore all',
+      click: () => {
+        isQuitting = true;
+        if (hudWindow && !hudWindow.isDestroyed()) hudWindow.close();
+        app.quit();
+      }
+    }
+  ]);
+  tray.setContextMenu(menu);
+}
+
 function setupTray() {
   tray = new Tray(createTrayIcon());
   tray.setToolTip('PingDoctor');
-  const rebuildMenu = () => {
-    const priorityActive = engine ? engine.priorityMode : false;
-    const menu = Menu.buildFromTemplate([
-      { label: 'Abrir PingDoctor', click: () => { if (mainWindow) { mainWindow.show(); mainWindow.focus(); } } },
-      {
-        label: priorityActive ? 'Desactivar Modo Prioridad' : 'Activar Modo Prioridad',
-        click: () => {
-          if (engine) engine.setPriorityMode(!engine.priorityMode);
-          rebuildMenu();
-        }
-      },
-      { type: 'separator' },
-      {
-        label: 'Salir y restaurar todo',
-        click: () => {
-          isQuitting = true;
-          app.quit();
-        }
-      }
-    ]);
-    tray.setContextMenu(menu);
-  };
-  rebuildMenu();
+  rebuildTrayMenu();
   tray.on('double-click', () => {
     if (mainWindow) {
       mainWindow.show();
@@ -111,7 +170,11 @@ function setupTray() {
 function setupIpc() {
   ipcMain.handle('engine:snapshot', () => engine ? engine.lastSnapshot : null);
   ipcMain.handle('engine:setTarget', (_e, ip) => engine ? engine.setTarget(ip) : false);
-  ipcMain.handle('engine:setPriorityMode', (_e, enabled) => engine ? engine.setPriorityMode(enabled) : { priorityMode: false });
+  ipcMain.handle('engine:setPriorityMode', (_e, enabled) => {
+    const res = engine ? engine.setPriorityMode(enabled) : { priorityMode: false };
+    rebuildTrayMenu();
+    return res;
+  });
   ipcMain.handle('engine:suspend', (_e, { pid, name }) => engine ? engine.suspendProcess(pid, name) : false);
   ipcMain.handle('engine:resume', (_e, { pid }) => engine ? engine.resumeProcess(pid) : false);
   ipcMain.handle('engine:deprioritize', (_e, { pid, name }) => engine ? engine.deprioritizeProcess(pid, name) : false);
@@ -119,7 +182,27 @@ function setupIpc() {
   ipcMain.handle('engine:getRules', () => engine ? engine.getRules() : null);
   ipcMain.handle('engine:setAutoPriority', (_e, enabled) => engine ? engine.setAutoPriority(enabled) : null);
   ipcMain.handle('engine:setAutoHeal', (_e, enabled) => engine ? engine.setAutoHeal(enabled) : null);
-  ipcMain.handle('engine:setTheme', (_e, theme) => engine ? engine.setTheme(theme) : 'obsidian');
+  ipcMain.handle('engine:setTheme', (_e, theme) => {
+    const chosen = engine ? engine.setTheme(theme) : theme;
+    broadcastUiSync();
+    return chosen;
+  });
+  ipcMain.handle('ui:setLanguage', (_e, lang) => {
+    currentLang = lang === 'en' ? 'en' : 'es';
+    rebuildTrayMenu();
+    broadcastUiSync();
+    return currentLang;
+  });
+  ipcMain.handle('hud:state', () => ({
+    open: Boolean(hudWindow && !hudWindow.isDestroyed()),
+    theme: engine ? engine.theme : 'obsidian',
+    lang: currentLang
+  }));
+  ipcMain.handle('hud:toggle', () => {
+    const open = toggleHudWindow();
+    rebuildTrayMenu();
+    return open;
+  });
   ipcMain.handle('engine:addBlacklist', (_e, name) => engine ? engine.addBlacklistApp(name) : null);
   ipcMain.handle('engine:removeBlacklist', (_e, name) => engine ? engine.removeBlacklistApp(name) : null);
   ipcMain.handle('engine:runDeepAudit', () => engine ? engine.runDeepAudit() : null);
@@ -130,6 +213,21 @@ function setupIpc() {
         mainWindow.webContents.send('bufferbloat:progress', progress);
       }
     });
+  });
+  ipcMain.handle('engine:benchmarkDns', () => engine ? engine.benchmarkDns() : null);
+  ipcMain.handle('engine:applyDns', (_e, { adapterName, servers }) => engine ? engine.applyDns(adapterName, servers) : { ok: false });
+  ipcMain.handle('engine:setQosLimit', (_e, { nameOrPath, kbps }) => engine ? engine.setQosLimit(nameOrPath, kbps) : { ok: false });
+  ipcMain.handle('engine:generateIspReport', (_e, lang) => engine ? engine.generateIspReport(lang || currentLang) : '');
+  ipcMain.handle('engine:saveIspReportFile', async (_e, { content, lang }) => {
+    const isEs = (lang || currentLang) === 'es';
+    const res = await dialog.showSaveDialog(mainWindow, {
+      title: isEs ? 'Guardar informe para el operador' : 'Save ISP diagnostic report',
+      defaultPath: `pingdoctor-report-${new Date().toISOString().slice(0, 10)}.txt`,
+      filters: [{ name: 'Text', extensions: ['txt', 'md'] }]
+    });
+    if (res.canceled || !res.filePath) return { ok: false };
+    fs.writeFileSync(res.filePath, String(content || ''), 'utf8');
+    return { ok: true, path: res.filePath };
   });
   ipcMain.handle('engine:detectLocalAi', () => engine ? engine.detectLocalAi() : { available: false, models: [] });
   ipcMain.handle('engine:getAiConfig', () => engine ? engine.getAiConfig() : null);
@@ -152,14 +250,14 @@ function setupIpc() {
     if (!engine || !engine.lastSnapshot) return { ok: false };
     const list = engine.lastSnapshot.incidents || [];
     const res = await dialog.showSaveDialog(mainWindow, {
-      title: 'Exportar historial de picos',
+      title: currentLang === 'es' ? 'Exportar historial de picos' : 'Export spike history',
       defaultPath: `pingdoctor-incidents-${new Date().toISOString().slice(0, 10)}.csv`,
       filters: [{ name: 'CSV', extensions: ['csv'] }]
     });
     if (res.canceled || !res.filePath) return { ok: false };
-    const header = 'timestamp,ping_ms,router_ms,rx_kbps,tx_kbps,cause,suspect\n';
+    const header = 'timestamp,ping_ms,router_ms,rx_kbps,tx_kbps,cause,suspect,resolved\n';
     const rows = list.map(i =>
-      `"${new Date(i.ts).toISOString()}",${i.pingMs},${i.gatewayPingMs},${i.rxKbps},${i.txKbps},"${i.causeCode}","${(i.suspectName || '').replace(/"/g, '""')}"`
+      `"${new Date(i.ts).toISOString()}",${i.pingMs},${i.gatewayPingMs},${i.rxKbps},${i.txKbps},"${i.causeCode}","${(i.suspectName || '').replace(/"/g, '""')}",${Boolean(i.resolved)}`
     ).join('\n');
     fs.writeFileSync(res.filePath, header + rows, 'utf8');
     return { ok: true, path: res.filePath };
@@ -190,6 +288,9 @@ if (!gotLock) {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('telemetry:sample', sample);
       }
+      if (hudWindow && !hudWindow.isDestroyed()) {
+        hudWindow.webContents.send('telemetry:sample', sample);
+      }
       if (tray) {
         const pingText = sample.pingMs >= 0 ? `${sample.pingMs} ms` : 'Timeout';
         tray.setToolTip(`PingDoctor · ${pingText} (${sample.target})`);
@@ -204,6 +305,9 @@ if (!gotLock) {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  if (hudWindow && !hudWindow.isDestroyed()) {
+    try { hudWindow.close(); } catch {}
+  }
   if (engine) engine.stop();
 });
 

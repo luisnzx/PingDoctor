@@ -67,6 +67,57 @@ function parseTracertHops(rawOutput) {
   return hops;
 }
 
+function parseWifiInfo(ifaceOut, netsOut) {
+  const txt = String(ifaceOut || '');
+  if (!txt || /there is no wireless interface|no hay ninguna interfaz inal|disconnected|desconectado/i.test(txt)) {
+    return { connected: false, ssid: '', band: '', signalPct: 0, channel: 0, radioType: '', rxRateMbps: 0, txRateMbps: 0, overlappingNetworks: 0 };
+  }
+
+  const getField = (patterns) => {
+    for (const p of patterns) {
+      const m = txt.match(p);
+      if (m) return m[1].trim();
+    }
+    return '';
+  };
+
+  const ssid = getField([/^\s*SSID\s*:\s*(.+)$/im]);
+  const radioType = getField([/^\s*(?:Radio type|Tipo de radio)\s*:\s*(.+)$/im]);
+  const band = getField([/^\s*(?:Band|Banda)\s*:\s*(.+)$/im]) ||
+    (/802\.11a|ac|ax/i.test(radioType) ? '5 GHz' : (/802\.11n|g|b/i.test(radioType) ? '2.4 GHz' : ''));
+  const signalStr = getField([/^\s*(?:Signal|Se[ñn]al)\s*:\s*(\d+)\s*%/im]);
+  const chanStr = getField([/^\s*(?:Channel|Canal)\s*:\s*(\d+)/im]);
+  const rxStr = getField([/^\s*(?:Receive rate|Velocidad de recepci[oó]n).*?:\s*([\d.]+)/im]);
+  const txStr = getField([/^\s*(?:Transmit rate|Velocidad de transmisi[oó]n).*?:\s*([\d.]+)/im]);
+
+  const channel = chanStr ? Number(chanStr) : 0;
+  const signalPct = signalStr ? Number(signalStr) : 0;
+
+  let overlappingNetworks = 0;
+  if (channel > 0 && netsOut) {
+    const chanMatches = String(netsOut).match(/^\s*(?:Channel|Canal)\s*:\s*(\d+)/gim) || [];
+    for (const cm of chanMatches) {
+      const numM = cm.match(/(\d+)/);
+      if (numM && Number(numM[1]) === channel) {
+        overlappingNetworks++;
+      }
+    }
+    overlappingNetworks = Math.max(0, overlappingNetworks - 1);
+  }
+
+  return {
+    connected: Boolean(ssid || channel),
+    ssid,
+    band,
+    signalPct,
+    channel,
+    radioType,
+    rxRateMbps: rxStr ? Number(rxStr) : 0,
+    txRateMbps: txStr ? Number(txStr) : 0,
+    overlappingNetworks
+  };
+}
+
 function inspectHostsFile() {
   const hostsPath = 'C:\\Windows\\System32\\drivers\\etc\\hosts';
   try {
@@ -111,15 +162,18 @@ async function collectDeepAudit(snapshot = null) {
     } | ConvertTo-Json -Depth 4
   `;
 
-  const [psAudit, tcpGlobal, tracertRes, dnsLatencyMs] = await Promise.all([
+  const [psAudit, tcpGlobal, tracertRes, dnsLatencyMs, wlanIface, wlanNets] = await Promise.all([
     runPowerShellJson(psScript, 8000),
     runExec('netsh', ['interface', 'tcp', 'show', 'global'], 4000),
     runExec('tracert', ['-d', '-h', '4', '-w', '350', target], 6500),
-    measureDnsLatencyMs('cloudflare.com')
+    measureDnsLatencyMs('cloudflare.com'),
+    runExec('netsh', ['wlan', 'show', 'interfaces'], 3000),
+    runExec('netsh', ['wlan', 'show', 'networks', 'mode=bssid'], 3000)
   ]);
 
   const hosts = inspectHostsFile();
   const hops = parseTracertHops(tracertRes.stdout);
+  const wifi = parseWifiInfo(wlanIface.stdout, wlanNets.stdout);
 
   const audit = {
     collectedAt: new Date().toISOString(),
@@ -133,6 +187,7 @@ async function collectDeepAudit(snapshot = null) {
     powerScheme: (psAudit && psAudit.powerScheme) || '',
     tcpGlobalRaw: tcpGlobal.stdout,
     hops,
+    wifi,
     hosts,
     liveSnapshotSummary: snapshot ? {
       pingMs: snapshot.pingMs,
@@ -286,6 +341,43 @@ function evaluateFindings(audit, snapshot) {
         titleEn: `Latency jump at ISP hop 2 (${gwHop.avgMs} ms -> ${ispHop.avgMs} ms)`,
         detailEs: 'Tu red local responde bien; el retardo aparece ya en la red del proveedor.',
         detailEn: 'Your local link is clean; delay starts inside your ISP network.',
+        fixId: null
+      });
+    }
+  }
+
+  // 8. Wi-Fi band, weak signal & congested channel checks
+  if (audit.wifi && audit.wifi.connected) {
+    if (/2\.4/i.test(audit.wifi.band)) {
+      findings.push({
+        id: 'wifi_24ghz',
+        severity: 'warn',
+        titleEs: `Wi-Fi conectado en banda 2.4 GHz (Canal ${audit.wifi.channel})`,
+        titleEn: `Wi-Fi connected on 2.4 GHz band (Channel ${audit.wifi.channel})`,
+        detailEs: 'La banda de 2.4 GHz sufre mucha más interferencia y jitter que 5 GHz o cable Ethernet. Cámbiala a 5 GHz si tu router tiene dos redes.',
+        detailEn: '2.4 GHz suffers far more interference and jitter than 5 GHz or Ethernet. Switch to 5 GHz if available.',
+        fixId: null
+      });
+    }
+    if (audit.wifi.signalPct > 0 && audit.wifi.signalPct < 65) {
+      findings.push({
+        id: 'wifi_weak_signal',
+        severity: 'warn',
+        titleEs: `Señal Wi-Fi débil (${audit.wifi.signalPct}%)`,
+        titleEn: `Weak Wi-Fi signal (${audit.wifi.signalPct}%)`,
+        detailEs: 'Por debajo del 65% son frecuentes las retransmisiones de paquetes que causan picos aleatorios.',
+        detailEn: 'Below 65%, packet retries cause frequent random latency spikes.',
+        fixId: null
+      });
+    }
+    if (audit.wifi.overlappingNetworks >= 3) {
+      findings.push({
+        id: 'wifi_channel_crowded',
+        severity: 'info',
+        titleEs: `Canal Wi-Fi ${audit.wifi.channel} saturado (${audit.wifi.overlappingNetworks} redes vecinas)`,
+        titleEn: `Wi-Fi channel ${audit.wifi.channel} is crowded (${audit.wifi.overlappingNetworks} overlapping networks)`,
+        detailEs: 'Cambiar el canal en tu router o pasar a 5 GHz reduce colisiones en el aire.',
+        detailEn: 'Switching router Wi-Fi channel or moving to 5 GHz reduces wireless collisions.',
         fixId: null
       });
     }
@@ -523,5 +615,6 @@ module.exports = {
   runAiDiagnosis,
   diagnoseTargetContext,
   parseTracertHops,
+  parseWifiInfo,
   inspectHostsFile
 };

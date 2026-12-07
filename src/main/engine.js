@@ -7,6 +7,14 @@ const EventEmitter = require('events');
 const { NetworkAnalyzer, normalizeName } = require('./analyzer');
 const { collectDeepAudit, detectLocalAi, runAiDiagnosis, diagnoseTargetContext } = require('./diagnostics');
 const { runBufferbloatTest } = require('./bufferbloat');
+const {
+  benchmarkDnsServers,
+  applyDnsServers,
+  setProcessQosCap,
+  clearProcessQosCap,
+  clearAllPingDoctorQos,
+  buildIspReport
+} = require('./nettools');
 
 const DEFAULT_PROTECTED = [
   'discord', 'zoom', 'teams', 'ms-teams',
@@ -60,7 +68,9 @@ class PingDoctorEngine extends EventEmitter {
     this.throttleBlacklist = new Set((options.throttleBlacklist || DEFAULT_BLACKLIST).map(normalizeName));
     this.throttledPids = new Map();
     this.boostedPids = new Set();
+    this.qosCaps = new Map(); // normExe -> kbps
     this.lastSnapshot = null;
+    this.latestAudit = null;
     this._buffer = '';
 
     if (this.configPath) {
@@ -226,6 +236,7 @@ class PingDoctorEngine extends EventEmitter {
     if (this.latestBufferbloat) {
       audit.bufferbloat = this.latestBufferbloat;
     }
+    this.latestAudit = audit;
     const first = (audit.findings && audit.findings[0]) || null;
     this.saveDiagnosticEntry({
       type: 'audit',
@@ -234,6 +245,38 @@ class PingDoctorEngine extends EventEmitter {
       audit
     });
     return audit;
+  }
+
+  async benchmarkDns() {
+    return benchmarkDnsServers();
+  }
+
+  async applyDns(adapterName, servers) {
+    return applyDnsServers(adapterName, servers);
+  }
+
+  async setQosLimit(nameOrPath, kbps) {
+    if (!kbps || Number(kbps) <= 0) {
+      const res = await clearProcessQosCap(nameOrPath);
+      this.qosCaps.delete(normalizeName(nameOrPath));
+      return res;
+    }
+    const res = await setProcessQosCap(nameOrPath, kbps);
+    if (res.ok) {
+      this.qosCaps.set(normalizeName(nameOrPath), Number(kbps));
+    }
+    return res;
+  }
+
+  async generateIspReport(lang = 'es') {
+    const audit = this.latestAudit || await collectDeepAudit(this.lastSnapshot);
+    if (this.latestBufferbloat) audit.bufferbloat = this.latestBufferbloat;
+    this.latestAudit = audit;
+    return buildIspReport({
+      audit,
+      snapshot: this.lastSnapshot,
+      lang
+    });
   }
 
   async runBufferbloat(onProgress) {
@@ -423,6 +466,7 @@ class PingDoctorEngine extends EventEmitter {
             analyzed.autoHealNote = this.lastAutoHealNote;
             analyzed.throttledPids = Array.from(this.throttledPids.keys());
             analyzed.boostedPids = Array.from(this.boostedPids);
+            analyzed.qosCaps = Object.fromEntries(this.qosCaps);
             analyzed.protectedApps = Array.from(this.protectedApps);
             analyzed.throttleBlacklist = Array.from(this.throttleBlacklist);
             this.lastSnapshot = analyzed;
@@ -461,6 +505,10 @@ class PingDoctorEngine extends EventEmitter {
 
   stop() {
     this.setPriorityMode(false, true);
+    if (this.qosCaps.size > 0) {
+      clearAllPingDoctorQos().catch(() => {});
+      this.qosCaps.clear();
+    }
     if (this.proc) {
       try { this.sendCommand('QUIT'); } catch {}
       setTimeout(() => {

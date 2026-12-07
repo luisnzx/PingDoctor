@@ -285,6 +285,7 @@ class NetworkAnalyzer {
       nicName: sample.nicName || 'Network',
       nicType: sample.nicType || 'Unknown',
       linkSpeedMbps: sample.linkSpeedMbps || 0,
+      linkDegraded: Boolean(sample.nicType === 'Ethernet' && sample.linkSpeedMbps > 0 && sample.linkSpeedMbps <= 100),
       rxKbps: entry.rxKbps,
       txKbps: entry.txKbps,
       activeApp,

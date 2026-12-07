@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self';" />
+  <title>PingDoctor HUD</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="hud-body">
+  <div class="hud-bar" id="hudBar">
+    <div class="hud-drag">
+      <span class="hud-brand mono">PD</span>
+      <span class="hud-ping mono" id="hudPing">-- ms</span>
+      <span class="hud-sep">·</span>
+      <span class="hud-game mono" id="hudGame">--</span>
+    </div>
+    <div class="hud-actions">
+      <button class="ctrl-btn ctrl-btn-xs" id="hudPrioBtn">Prio</button>
+      <button class="ctrl-btn ctrl-btn-xs" id="hudCloseBtn">×</button>
+    </div>
+  </div>
+  <script src="hud.js"></script>
+</body>
+</html>

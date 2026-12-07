@@ -19,6 +19,19 @@ contextBridge.exposeInMainWorld('pingDoctor', {
   setAutoPriority: (enabled) => ipcRenderer.invoke('engine:setAutoPriority', enabled),
   setAutoHeal: (enabled) => ipcRenderer.invoke('engine:setAutoHeal', enabled),
   setTheme: (theme) => ipcRenderer.invoke('engine:setTheme', theme),
+  getHudState: () => ipcRenderer.invoke('hud:state'),
+  toggleHud: () => ipcRenderer.invoke('hud:toggle'),
+  benchmarkDns: () => ipcRenderer.invoke('engine:benchmarkDns'),
+  applyDns: (adapterName, servers) => ipcRenderer.invoke('engine:applyDns', { adapterName, servers }),
+  setQosLimit: (nameOrPath, kbps) => ipcRenderer.invoke('engine:setQosLimit', { nameOrPath, kbps }),
+  generateIspReport: (lang) => ipcRenderer.invoke('engine:generateIspReport', lang),
+  saveIspReportFile: (content, lang) => ipcRenderer.invoke('engine:saveIspReportFile', { content, lang }),
+  setLanguage: (lang) => ipcRenderer.invoke('ui:setLanguage', lang),
+  onThemeOrLangChange: (cb) => {
+    const listener = (_e, data) => cb(data);
+    ipcRenderer.on('ui:sync', listener);
+    return () => ipcRenderer.removeListener('ui:sync', listener);
+  },
   addBlacklist: (name) => ipcRenderer.invoke('engine:addBlacklist', name),
   removeBlacklist: (name) => ipcRenderer.invoke('engine:removeBlacklist', name),
   runDeepAudit: () => ipcRenderer.invoke('engine:runDeepAudit'),

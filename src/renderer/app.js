@@ -50,10 +50,27 @@ const I18N = {
     lblInspectorTitle: 'Inspector de proceso',
     lblInspectorEmpty: 'Selecciona un proceso de la tabla para ver su ruta, sockets y controles.',
     lblDeepAuditTitle: 'Auditoría de Sistema, Ethernet y Router',
-    lblDeepAuditSub: 'Inspecciona enlace físico, errores NIC, saltos del router, DNS, servicios y archivo hosts',
-    runAuditBtn: 'Diagnosticar sistema y red',
-    runBufferbloatBtn: 'Test Bufferbloat',
-    autoFixAllBtn: 'Resolver problemas seguros',
+    lblDeepAuditSub: 'Inspecciona enlace físico, Wi-Fi, errores NIC, saltos del router, DNS, servicios y hosts',
+    runAuditBtn: 'Auditar',
+    runBufferbloatBtn: 'Bufferbloat',
+    runDnsBenchBtn: 'Test DNS',
+    runIspReportBtn: 'Informe ISP',
+    autoFixAllBtn: 'Resolver',
+    hudBtn: 'HUD',
+    qosNoLimit: 'QoS: Sin límite',
+    qosApplied: 'Límite QoS aplicado',
+    qosCleared: 'Límite QoS eliminado',
+    dnsApplied: 'DNS aplicado al adaptador',
+    dnsAutoBtn: 'Auto (DHCP)',
+    dnsApplyBtn: 'Aplicar',
+    ispCopyBtn: 'Copiar informe',
+    ispSaveBtn: 'Guardar .txt',
+    ispCopied: 'Informe copiado al portapapeles',
+    aiKeyPlaceholder: 'API Key de Gemini (AIza...)',
+    aiQuestionPlaceholder: 'Pregunta sobre tu latencia, Ethernet, router o haz una repregunta...',
+    protPlaceholder: 'Ej: obs64, valorant-win64-shipping, discord',
+    blkPlaceholder: 'Ej: onedrive, epicgameslauncher, qbittorrent',
+    linkWarnTooltip: 'Enlace Ethernet negociado a 100 Mbps en lugar de 1 Gbps — haz clic para auditar',
     lblAuditEmpty: 'Pulsa "Diagnosticar sistema y red" para analizar adaptador Ethernet/Wi-Fi, saltos al router, DNS, servicios y procesos.',
     lblAiTitle: 'Diagnóstico asistido por IA (Gemini / Local)',
     lblAiSub: 'Envía telemetría real de Ethernet, tráfico del router, archivos y procesos para diagnóstico experto',
@@ -183,10 +200,27 @@ const I18N = {
     lblInspectorTitle: 'Process Inspector',
     lblInspectorEmpty: 'Select a process row to inspect its path, sockets, and controls.',
     lblDeepAuditTitle: 'System, Ethernet & Router Audit',
-    lblDeepAuditSub: 'Inspects physical link, NIC errors, router hops, DNS, background services, and hosts file',
-    runAuditBtn: 'Diagnose system & net',
-    runBufferbloatBtn: 'Bufferbloat Test',
-    autoFixAllBtn: 'Auto-resolve safe issues',
+    lblDeepAuditSub: 'Inspects physical link, Wi-Fi, NIC errors, router hops, DNS, services, and hosts file',
+    runAuditBtn: 'Audit',
+    runBufferbloatBtn: 'Bufferbloat',
+    runDnsBenchBtn: 'DNS Bench',
+    runIspReportBtn: 'ISP Report',
+    autoFixAllBtn: 'Resolve',
+    hudBtn: 'HUD',
+    qosNoLimit: 'QoS: No cap',
+    qosApplied: 'QoS limit applied',
+    qosCleared: 'QoS limit removed',
+    dnsApplied: 'DNS updated on adapter',
+    dnsAutoBtn: 'Auto (DHCP)',
+    dnsApplyBtn: 'Apply',
+    ispCopyBtn: 'Copy report',
+    ispSaveBtn: 'Save .txt',
+    ispCopied: 'Report copied to clipboard',
+    aiKeyPlaceholder: 'Gemini API Key (AIza...)',
+    aiQuestionPlaceholder: 'Ask about latency, Ethernet, router hops, or follow up...',
+    protPlaceholder: 'e.g. obs64, valorant-win64-shipping, discord',
+    blkPlaceholder: 'e.g. onedrive, epicgameslauncher, qbittorrent',
+    linkWarnTooltip: 'Ethernet negotiated at 100 Mbps instead of 1 Gbps — click to audit',
     lblAuditEmpty: 'Click "Diagnose system & net" to audit your Ethernet/Wi-Fi adapter, router hops, DNS, services, and processes.',
     lblAiTitle: 'AI-Assisted Diagnostics (Gemini / Local)',
     lblAiSub: 'Sends real Ethernet, router traffic, system file, and process telemetry for root-cause analysis',
@@ -480,7 +514,17 @@ function applyTranslations() {
   el('lblDeepAuditSub').textContent = t.lblDeepAuditSub;
   el('runAuditBtn').textContent = t.runAuditBtn;
   el('runBufferbloatBtn').textContent = t.runBufferbloatBtn;
+  el('runDnsBenchBtn').textContent = t.runDnsBenchBtn;
+  el('runIspReportBtn').textContent = t.runIspReportBtn;
   el('autoFixAllBtn').textContent = t.autoFixAllBtn;
+  el('hudToggleBtn').textContent = t.hudBtn;
+  el('aiApiKeyInput').placeholder = t.aiKeyPlaceholder;
+  el('aiQuestionInput').placeholder = t.aiQuestionPlaceholder;
+  el('addProtectedInput').placeholder = t.protPlaceholder;
+  el('addBlacklistInput').placeholder = t.blkPlaceholder;
+  el('linkWarnBtn').title = t.linkWarnTooltip;
+  el('lblAuditEmpty').textContent = t.lblAuditEmpty;
+  el('lblAiEmpty').textContent = t.lblAiEmpty;
   el('lblAiTitle').textContent = t.lblAiTitle;
   el('lblAiSub').textContent = t.lblAiSub;
   el('detectOllamaBtn').textContent = t.detectOllamaBtn;
@@ -648,6 +692,18 @@ function renderInspector(sample) {
     btns += `<button class="ctrl-btn ctrl-btn-sm" data-act="folder" data-exe="${escapeHtml(p.exe)}">${escapeHtml(t.openFolder)}</button>`;
   }
   btns += `<button class="ctrl-btn ctrl-btn-sm ctrl-btn-accent" data-act="diagnose" data-pid="${p.pid}" data-name="${escapeHtml(p.name)}">${escapeHtml(t.diagnoseAppBtn)}</button>`;
+
+  if (!p.isSystemCritical) {
+    const activeCap = (sample.qosCaps && sample.qosCaps[p.normName]) || 0;
+    btns += `
+      <select class="ctrl-select qos-select" data-qos-app="${escapeHtml(p.exe || p.name)}">
+        <option value="0" ${activeCap === 0 ? 'selected' : ''}>${escapeHtml(t.qosNoLimit)}</option>
+        <option value="500" ${activeCap === 500 ? 'selected' : ''}>500 KB/s</option>
+        <option value="1024" ${activeCap === 1024 ? 'selected' : ''}>1 MB/s</option>
+        <option value="2048" ${activeCap === 2048 ? 'selected' : ''}>2 MB/s</option>
+      </select>
+    `;
+  }
 
   body.innerHTML = `
     <div>
@@ -844,39 +900,47 @@ function renderAudit(audit) {
   const container = el('auditResults');
   if (!audit) return;
   const t = I18N[lang];
+  const isEs = lang === 'es';
 
   const adapter = (audit.adapters && audit.adapters[0]) || null;
   const stat = (audit.adapterStats && audit.adapterStats[0]) || null;
   const hopsText = (audit.hops || []).map(h => `#${h.hop} ${h.ip} (${h.avgMs >= 0 ? h.avgMs + ' ms' : '*'})`).join(' → ') || '--';
+  const wifiText = (audit.wifi && audit.wifi.connected)
+    ? `${audit.wifi.ssid || 'Wi-Fi'} · ${audit.wifi.band || '--'} · ${audit.wifi.signalPct}% · Ch ${audit.wifi.channel} (${audit.wifi.overlappingNetworks} ${isEs ? 'vecinas' : 'neighbors'})`
+    : (isEs ? 'Conectado por cable / Sin Wi-Fi activo' : 'Wired Ethernet / No active Wi-Fi');
 
   const specsHtml = `
     <div class="audit-specs">
       <div class="insp-kv">
-        <span class="insp-k">ADAPTADOR / ENLACE</span>
+        <span class="insp-k">${isEs ? 'ADAPTADOR / ENLACE' : 'ADAPTER / LINK'}</span>
         <span class="insp-v mono">${adapter ? escapeHtml(`${adapter.Name} · ${adapter.LinkSpeed} · ${adapter.FullDuplex ? 'Full' : 'Half'} Duplex`) : '--'}</span>
       </div>
       <div class="insp-kv">
-        <span class="insp-k">DNS LOOKUP</span>
+        <span class="insp-k">${isEs ? 'RESOLUCIÓN DNS' : 'DNS LOOKUP'}</span>
         <span class="insp-v mono">${audit.dnsLatencyMs >= 0 ? audit.dnsLatencyMs + ' ms' : '--'}</span>
       </div>
       <div class="insp-kv">
-        <span class="insp-k">NIC ERRORS / DISCARDS</span>
+        <span class="insp-k">${isEs ? 'ERRORES / DESCARTES NIC' : 'NIC ERRORS / DISCARDS'}</span>
         <span class="insp-v mono">${stat ? `RX err:${stat.ReceivedPacketErrors} TX err:${stat.OutboundPacketErrors} Drop:${stat.ReceivedDiscardedPackets}` : '--'}</span>
       </div>
       <div class="insp-kv">
-        <span class="insp-k">HOSTS CUSTOM ENTRIES</span>
+        <span class="insp-k">${isEs ? 'ENTRADAS HOSTS' : 'HOSTS ENTRIES'}</span>
         <span class="insp-v mono">${audit.hosts ? audit.hosts.customEntryCount : 0}</span>
       </div>
-      <div class="insp-kv" style="grid-column:1 / -1">
-        <span class="insp-k">TRAZADO ROUTER / ISP</span>
+      <div class="insp-kv insp-kv-wide">
+        <span class="insp-k">${isEs ? 'WI-FI / CANALES' : 'WI-FI / CHANNELS'}</span>
+        <span class="insp-v mono">${escapeHtml(wifiText)}</span>
+      </div>
+      <div class="insp-kv insp-kv-wide">
+        <span class="insp-k">${isEs ? 'TRAZADO ROUTER / ISP' : 'ROUTER / ISP TRACEROUTE'}</span>
         <span class="insp-v mono">${escapeHtml(hopsText)}</span>
       </div>
     </div>
   `;
 
   const findingsHtml = (audit.findings || []).map(f => {
-    const title = lang === 'es' ? f.titleEs : f.titleEn;
-    const detail = lang === 'es' ? f.detailEs : f.detailEn;
+    const title = isEs ? f.titleEs : f.titleEn;
+    const detail = isEs ? f.detailEs : f.detailEn;
     const fixBtn = f.fixId
       ? `<button class="ctrl-btn ctrl-btn-sm ctrl-btn-accent" data-fix="${escapeHtml(f.fixId)}">${escapeHtml(t.applyFix)}</button>`
       : '';
@@ -978,6 +1042,7 @@ function renderSample(sample) {
 
   const speed = sample.linkSpeedMbps ? ` · ${sample.linkSpeedMbps} Mbps` : '';
   el('nicLabel').textContent = `${sample.nicName} (${sample.nicType}${speed})`;
+  el('linkWarnBtn').classList.toggle('hidden', !sample.linkDegraded);
 
   const badge = el('statusBadge');
   badge.className = `status-tag mono ${sample.status}`;
@@ -1127,8 +1192,22 @@ el('flushDnsBtn').addEventListener('click', async () => {
 
 el('langBtn').addEventListener('click', () => {
   lang = lang === 'es' ? 'en' : 'es';
+  window.pingDoctor.setLanguage(lang);
   applyTranslations();
   if (activeTab === 'rules') renderRules();
+});
+
+el('hudToggleBtn').addEventListener('click', async () => {
+  const open = await window.pingDoctor.toggleHud();
+  el('hudToggleBtn').classList.toggle('ctrl-btn-accent', Boolean(open));
+});
+
+el('linkWarnBtn').addEventListener('click', () => {
+  openContextDiagnostics({
+    prefillAi: lang === 'es'
+      ? 'Mi enlace Ethernet está negociado a 100 Mbps en lugar de 1 Gbps. ¿Cómo identifico si es el cable, el router o la configuración de Windows?'
+      : 'My Ethernet link negotiated at 100 Mbps instead of 1 Gbps. How can I identify if it is the cable, router, or Windows setting?'
+  });
 });
 
 el('procFilter').addEventListener('input', () => {
@@ -1165,6 +1244,19 @@ el('inspectorBody').addEventListener('click', async (e) => {
       ? `Diagnostica el impacto de red y latencia del proceso ${name} (#${pid}) en mi sistema y dime cómo optimizarlo.`
       : `Diagnose the network and latency impact of process ${name} (#${pid}) and how to optimize it.`;
     openContextDiagnostics({ pid, prefillAi: q });
+  }
+});
+
+el('inspectorBody').addEventListener('change', async (e) => {
+  const sel = e.target.closest('select[data-qos-app]');
+  if (!sel) return;
+  const appExe = sel.dataset.qosApp;
+  const kbps = Number(sel.value);
+  const res = await window.pingDoctor.setQosLimit(appExe, kbps);
+  if (res && res.ok) {
+    showToast(kbps > 0 ? `${I18N[lang].qosApplied}: ${kbps} KB/s` : I18N[lang].qosCleared);
+  } else {
+    showToast((res && res.error) || 'QoS UAC cancelled');
   }
 });
 
@@ -1206,6 +1298,80 @@ el('runBufferbloatBtn').addEventListener('click', async () => {
     off();
     btn.disabled = false;
   }
+});
+
+el('runDnsBenchBtn').addEventListener('click', async () => {
+  const btn = el('runDnsBenchBtn');
+  const card = el('dnsBenchCard');
+  btn.disabled = true;
+  card.classList.remove('hidden');
+  card.innerHTML = `<div class="audit-title">${lang === 'es' ? 'Midiendo servidores DNS...' : 'Benchmarking DNS servers...'}</div>`;
+  try {
+    const data = await window.pingDoctor.benchmarkDns();
+    const rows = (data && data.results) || [];
+    const adapter = (data && data.adapter) || '';
+    const t = I18N[lang];
+    card.innerHTML = `
+      <div class="bb-head">
+        <span class="audit-title">DNS Benchmark (${escapeHtml(adapter || '--')})</span>
+        <button class="ctrl-btn ctrl-btn-xs" data-dns-reset="1">${escapeHtml(t.dnsAutoBtn)}</button>
+      </div>
+      <div>
+        ${rows.map(r => {
+          const label = lang === 'es' ? r.name : (r.nameEn || r.name);
+          const msText = r.medianMs >= 0 ? `${r.medianMs} ms` : 'Timeout';
+          const applyBtn = !r.isCurrent
+            ? `<button class="ctrl-btn ctrl-btn-xs ctrl-btn-accent" data-dns-apply="${escapeHtml(r.servers.join(','))}">${escapeHtml(t.dnsApplyBtn)}</button>`
+            : `<span class="role-tag">${lang === 'es' ? 'Actual' : 'Current'}</span>`;
+          return `
+            <div class="dns-row">
+              <span class="mono">${escapeHtml(label)} · ${escapeHtml(r.servers[0])}</span>
+              <div class="table-controls">
+                <span class="mono">${escapeHtml(msText)}</span>
+                ${applyBtn}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+el('dnsBenchCard').addEventListener('click', async (e) => {
+  const applyBtn = e.target.closest('button[data-dns-apply]');
+  const resetBtn = e.target.closest('button[data-dns-reset]');
+  if (!applyBtn && !resetBtn) return;
+  const servers = applyBtn ? applyBtn.dataset.dnsApply.split(',').filter(Boolean) : [];
+  const res = await window.pingDoctor.applyDns('', servers);
+  showToast((res && res.ok) ? I18N[lang].dnsApplied : ((res && res.error) || 'DNS error'));
+});
+
+el('runIspReportBtn').addEventListener('click', async () => {
+  const card = el('ispReportCard');
+  card.classList.remove('hidden');
+  card.innerHTML = `<div class="audit-title">${lang === 'es' ? 'Generando informe para operador...' : 'Generating ISP report...'}</div>`;
+  const reportText = await window.pingDoctor.generateIspReport(lang);
+  const t = I18N[lang];
+  card.innerHTML = `
+    <div class="bb-head">
+      <span class="audit-title">${lang === 'es' ? 'Informe técnico para tu operador' : 'Technical ISP Support Report'}</span>
+      <div class="table-controls">
+        <button class="ctrl-btn ctrl-btn-xs ctrl-btn-accent" id="btnCopyIspReport">${escapeHtml(t.ispCopyBtn)}</button>
+        <button class="ctrl-btn ctrl-btn-xs" id="btnSaveIspReport">${escapeHtml(t.ispSaveBtn)}</button>
+      </div>
+    </div>
+    <pre class="isp-pre mono" id="ispPreBox">${escapeHtml(reportText)}</pre>
+  `;
+  el('btnCopyIspReport').onclick = async () => {
+    await navigator.clipboard.writeText(reportText);
+    showToast(t.ispCopied);
+  };
+  el('btnSaveIspReport').onclick = async () => {
+    await window.pingDoctor.saveIspReportFile(reportText, lang);
+  };
 });
 
 el('autoFixAllBtn').addEventListener('click', async () => {
@@ -1407,6 +1573,7 @@ el('settingsAutoHealChk').addEventListener('change', async (e) => {
 
 el('settingsLangSelect').addEventListener('change', (e) => {
   lang = e.target.value;
+  window.pingDoctor.setLanguage(lang);
   applyTranslations();
 });
 
