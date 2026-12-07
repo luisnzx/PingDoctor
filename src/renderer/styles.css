@@ -468,6 +468,44 @@ input[type="checkbox"] {
   border: 1px solid var(--border);
 }
 
+.bufferbloat-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  padding: 9px 11px;
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.bb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.bb-grade {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--bone);
+  border: 1px solid var(--border-strong);
+  padding: 1px 8px;
+}
+.bb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.bb-bar-track {
+  width: 100%;
+  height: 3px;
+  background: var(--bg);
+}
+.bb-bar-fill {
+  height: 100%;
+  background: var(--bone);
+  transition: width 0.2s ease;
+}
+
 .ai-config-grid {
   display: grid;
   grid-template-columns: 140px 1fr 140px 160px;

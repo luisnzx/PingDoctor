@@ -21,6 +21,12 @@ contextBridge.exposeInMainWorld('pingDoctor', {
   addBlacklist: (name) => ipcRenderer.invoke('engine:addBlacklist', name),
   removeBlacklist: (name) => ipcRenderer.invoke('engine:removeBlacklist', name),
   runDeepAudit: () => ipcRenderer.invoke('engine:runDeepAudit'),
+  runBufferbloat: () => ipcRenderer.invoke('engine:runBufferbloat'),
+  onBufferbloatProgress: (cb) => {
+    const listener = (_e, data) => cb(data);
+    ipcRenderer.on('bufferbloat:progress', listener);
+    return () => ipcRenderer.removeListener('bufferbloat:progress', listener);
+  },
   detectLocalAi: () => ipcRenderer.invoke('engine:detectLocalAi'),
   getAiConfig: () => ipcRenderer.invoke('engine:getAiConfig'),
   setAiConfig: (cfg) => ipcRenderer.invoke('engine:setAiConfig', cfg),

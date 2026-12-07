@@ -34,6 +34,7 @@ const I18N = {
     lblDeepAuditTitle: 'Auditoría de Sistema, Ethernet y Router',
     lblDeepAuditSub: 'Inspecciona enlace físico, errores NIC, saltos del router, DNS, servicios y archivo hosts',
     runAuditBtn: 'Diagnosticar sistema y red',
+    runBufferbloatBtn: 'Test Bufferbloat',
     autoFixAllBtn: 'Resolver problemas seguros',
     lblAuditEmpty: 'Pulsa "Diagnosticar sistema y red" para analizar adaptador Ethernet/Wi-Fi, saltos al router, DNS, servicios y procesos.',
     lblAiTitle: 'Diagnóstico asistido por IA (Gemini / Local)',
@@ -148,6 +149,7 @@ const I18N = {
     lblDeepAuditTitle: 'System, Ethernet & Router Audit',
     lblDeepAuditSub: 'Inspects physical link, NIC errors, router hops, DNS, background services, and hosts file',
     runAuditBtn: 'Diagnose system & net',
+    runBufferbloatBtn: 'Bufferbloat Test',
     autoFixAllBtn: 'Auto-resolve safe issues',
     lblAuditEmpty: 'Click "Diagnose system & net" to audit your Ethernet/Wi-Fi adapter, router hops, DNS, services, and processes.',
     lblAiTitle: 'AI-Assisted Diagnostics (Gemini / Local)',
@@ -404,6 +406,7 @@ function applyTranslations() {
   el('lblDeepAuditTitle').textContent = t.lblDeepAuditTitle;
   el('lblDeepAuditSub').textContent = t.lblDeepAuditSub;
   el('runAuditBtn').textContent = t.runAuditBtn;
+  el('runBufferbloatBtn').textContent = t.runBufferbloatBtn;
   el('autoFixAllBtn').textContent = t.autoFixAllBtn;
   el('lblAiTitle').textContent = t.lblAiTitle;
   el('lblAiSub').textContent = t.lblAiSub;
@@ -705,6 +708,54 @@ async function openSpikeDrawer(incidentId) {
       </div>
     `;
   }).join('');
+}
+
+function renderBufferbloatResult(res) {
+  const card = el('bufferbloatCard');
+  if (!res) return;
+  card.classList.remove('hidden');
+
+  const descEs = {
+    'A+': 'Prácticamente cero bufferbloat incluso bajo carga máxima.',
+    'A': 'Excelente control de latencia bajo descarga y subida.',
+    'B': 'Ligero aumento de ping bajo carga intensa.',
+    'C': 'Bufferbloat moderado: las descargas o subidas afectan al ping.',
+    'D': 'Bufferbloat alto: conviene limitar descargas en Modo Prioridad o activar SQM en el router.',
+    'F': 'Bufferbloat severo bajo carga.'
+  };
+  const descEn = {
+    'A+': 'Virtually zero bufferbloat even under full load.',
+    'A': 'Great latency stability under download and upload load.',
+    'B': 'Slight latency rise under heavy traffic.',
+    'C': 'Moderate bufferbloat: downloads or uploads affect ping.',
+    'D': 'High bufferbloat: cap background downloads or enable router SQM.',
+    'F': 'Severe bufferbloat under load.'
+  };
+  const desc = (lang === 'es' ? descEs[res.grade] : descEn[res.grade]) || '';
+
+  card.innerHTML = `
+    <div class="bb-head">
+      <div>
+        <div class="audit-title">Bufferbloat (${escapeHtml(res.target)})</div>
+        <div class="audit-detail">${escapeHtml(desc)}</div>
+      </div>
+      <span class="bb-grade mono">${escapeHtml(res.grade)}</span>
+    </div>
+    <div class="bb-grid">
+      <div class="insp-kv">
+        <span class="insp-k">${lang === 'es' ? 'REPOSO' : 'IDLE'}</span>
+        <span class="insp-v mono">${res.idle.medianMs} ms (P95 ${res.idle.p95Ms})</span>
+      </div>
+      <div class="insp-kv">
+        <span class="insp-k">${lang === 'es' ? 'DESCARGA' : 'DOWNLOAD'}</span>
+        <span class="insp-v mono">+${res.download.deltaMs} ms · ${res.download.mbps} Mbps</span>
+      </div>
+      <div class="insp-kv">
+        <span class="insp-k">${lang === 'es' ? 'SUBIDA' : 'UPLOAD'}</span>
+        <span class="insp-v mono">+${res.upload.deltaMs} ms · ${res.upload.mbps} Mbps</span>
+      </div>
+    </div>
+  `;
 }
 
 function renderAudit(audit) {
@@ -1035,6 +1086,38 @@ el('runAuditBtn').addEventListener('click', async () => {
   renderSavedDiagnostics();
 });
 
+el('runBufferbloatBtn').addEventListener('click', async () => {
+  const btn = el('runBufferbloatBtn');
+  const card = el('bufferbloatCard');
+  btn.disabled = true;
+  card.classList.remove('hidden');
+  card.innerHTML = `
+    <div class="bb-head">
+      <span class="audit-title">${lang === 'es' ? 'Ejecutando test de Bufferbloat (~9s)...' : 'Running Bufferbloat test (~9s)...'}</span>
+      <span class="mono text-muted" id="bbPhaseText">10%</span>
+    </div>
+    <div class="bb-bar-track"><div class="bb-bar-fill" id="bbBarFill"></div></div>
+  `;
+  const off = window.pingDoctor.onBufferbloatProgress(({ phase, pct }) => {
+    const labelMapEs = { idle: 'Midiendo reposo', download: 'Cargando descarga', upload: 'Cargando subida', done: 'Listo' };
+    const labelMapEn = { idle: 'Measuring idle', download: 'Testing download load', upload: 'Testing upload load', done: 'Done' };
+    const pEl = el('bbPhaseText');
+    const bEl = el('bbBarFill');
+    if (pEl) pEl.textContent = `${(lang === 'es' ? labelMapEs : labelMapEn)[phase] || phase} · ${pct}%`;
+    if (bEl) bEl.style.width = `${pct}%`;
+  });
+  try {
+    const res = await window.pingDoctor.runBufferbloat();
+    renderBufferbloatResult(res);
+    renderSavedDiagnostics();
+  } catch (err) {
+    card.innerHTML = `<div class="audit-title">Error: ${escapeHtml(err.message)}</div>`;
+  } finally {
+    off();
+    btn.disabled = false;
+  }
+});
+
 el('autoFixAllBtn').addEventListener('click', async () => {
   await window.pingDoctor.applyFix('pause_hogs_and_priority');
   await window.pingDoctor.applyFix('flush_dns');
@@ -1057,6 +1140,7 @@ el('savedDiagnosticsList').addEventListener('click', async (e) => {
   const found = (hist && hist.savedDiagnostics || []).find(d => d.id === item.dataset.savedId);
   if (!found) return;
   if (found.audit) renderAudit(found.audit);
+  if (found.bufferbloat) renderBufferbloatResult(found.bufferbloat);
   if (Array.isArray(found.aiMessages) && found.aiMessages.length) {
     aiChatHistory = found.aiMessages;
     renderAiChat();

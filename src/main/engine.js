@@ -6,6 +6,7 @@ const fs = require('fs');
 const EventEmitter = require('events');
 const { NetworkAnalyzer, normalizeName } = require('./analyzer');
 const { collectDeepAudit, detectLocalAi, runAiDiagnosis, diagnoseTargetContext } = require('./diagnostics');
+const { runBufferbloatTest } = require('./bufferbloat');
 
 const DEFAULT_PROTECTED = [
   'discord', 'zoom', 'teams', 'ms-teams',
@@ -37,6 +38,7 @@ class PingDoctorEngine extends EventEmitter {
     this.historyPath = options.historyPath || (this.configPath ? path.join(path.dirname(this.configPath), 'pingdoctor-history.json') : null);
     this.analyzer = new NetworkAnalyzer(60);
     this.savedDiagnostics = [];
+    this.latestBufferbloat = null;
     this._persistedIncidentCount = 0;
     this.proc = null;
     this.priorityMode = false;
@@ -109,6 +111,7 @@ class PingDoctorEngine extends EventEmitter {
       title: String(entry.title || 'Diagnóstico'),
       summary: String(entry.summary || ''),
       audit: entry.audit || null,
+      bufferbloat: entry.bufferbloat || null,
       aiAnswer: entry.aiAnswer || '',
       aiMessages: Array.isArray(entry.aiMessages) ? entry.aiMessages : [],
       provider: entry.provider || '',
@@ -207,6 +210,9 @@ class PingDoctorEngine extends EventEmitter {
 
   async runDeepAudit() {
     const audit = await collectDeepAudit(this.lastSnapshot);
+    if (this.latestBufferbloat) {
+      audit.bufferbloat = this.latestBufferbloat;
+    }
     const first = (audit.findings && audit.findings[0]) || null;
     this.saveDiagnosticEntry({
       type: 'audit',
@@ -215,6 +221,21 @@ class PingDoctorEngine extends EventEmitter {
       audit
     });
     return audit;
+  }
+
+  async runBufferbloat(onProgress) {
+    const result = await runBufferbloatTest({
+      target: this.target || '1.1.1.1',
+      onProgress
+    });
+    this.latestBufferbloat = result;
+    this.saveDiagnosticEntry({
+      type: 'bufferbloat',
+      title: `Bufferbloat ${result.grade} (Reposo ${result.idle.medianMs} ms · DL +${result.download.deltaMs} ms · UL +${result.upload.deltaMs} ms)`,
+      summary: `↓ ${result.download.mbps} Mbps · ↑ ${result.upload.mbps} Mbps`,
+      bufferbloat: result
+    });
+    return result;
   }
 
   async detectLocalAi() {

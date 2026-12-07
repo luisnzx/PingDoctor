@@ -122,6 +122,14 @@ function setupIpc() {
   ipcMain.handle('engine:addBlacklist', (_e, name) => engine ? engine.addBlacklistApp(name) : null);
   ipcMain.handle('engine:removeBlacklist', (_e, name) => engine ? engine.removeBlacklistApp(name) : null);
   ipcMain.handle('engine:runDeepAudit', () => engine ? engine.runDeepAudit() : null);
+  ipcMain.handle('engine:runBufferbloat', () => {
+    if (!engine) return null;
+    return engine.runBufferbloat((progress) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('bufferbloat:progress', progress);
+      }
+    });
+  });
   ipcMain.handle('engine:detectLocalAi', () => engine ? engine.detectLocalAi() : { available: false, models: [] });
   ipcMain.handle('engine:getAiConfig', () => engine ? engine.getAiConfig() : null);
   ipcMain.handle('engine:setAiConfig', (_e, cfg) => engine ? engine.setAiConfig(cfg) : null);
