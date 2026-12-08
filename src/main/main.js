@@ -38,15 +38,31 @@ function createTrayIcon() {
   return nativeImage.createFromBuffer(buf, { width: size, height: size });
 }
 
+const THEME_TITLEBAR = {
+  obsidian: { color: '#0d0d0c', symbolColor: '#e5dec9' },
+  commercial: { color: '#101319', symbolColor: '#edf1f7' },
+  midnight: { color: '#000000', symbolColor: '#e4e4e7' },
+  paper: { color: '#f3f2ee', symbolColor: '#1c1b18' },
+  amber: { color: '#0b0904', symbolColor: '#f7be59' }
+};
+
+function getTitleBarOverlay(theme) {
+  const entry = THEME_TITLEBAR[theme] || THEME_TITLEBAR.obsidian;
+  return { color: entry.color, symbolColor: entry.symbolColor, height: 34 };
+}
+
 function createWindow() {
+  const initialTheme = (engine && engine.theme) || 'obsidian';
   mainWindow = new BrowserWindow({
     width: 1220,
     height: 800,
     minWidth: 960,
     minHeight: 640,
-    backgroundColor: '#0d0d0c',
+    backgroundColor: (THEME_TITLEBAR[initialTheme] || THEME_TITLEBAR.obsidian).color,
     title: 'PingDoctor',
     icon: resolveAssetPath('icon.ico'),
+    titleBarStyle: 'hidden',
+    titleBarOverlay: getTitleBarOverlay(initialTheme),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -73,13 +89,17 @@ function createHudWindow() {
   }
 
   hudWindow = new BrowserWindow({
-    width: 310,
-    height: 76,
+    width: 326,
+    height: 48,
     frame: false,
+    transparent: true,
+    thickFrame: false,
+    hasShadow: false,
     alwaysOnTop: true,
     resizable: false,
     skipTaskbar: true,
-    backgroundColor: '#0d0d0c',
+    autoHideMenuBar: true,
+    backgroundColor: '#00000000',
     title: 'PingDoctor HUD',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -88,6 +108,7 @@ function createHudWindow() {
     }
   });
 
+  hudWindow.setMenuBarVisibility(false);
   hudWindow.setAlwaysOnTop(true, 'screen-saver');
   hudWindow.loadFile(path.join(__dirname, '..', 'renderer', 'hud.html'));
   hudWindow.on('closed', () => {
@@ -105,11 +126,15 @@ function toggleHudWindow() {
 }
 
 function broadcastUiSync() {
+  const activeTheme = engine ? engine.theme : 'obsidian';
   const payload = {
-    theme: engine ? engine.theme : 'obsidian',
+    theme: activeTheme,
     lang: currentLang
   };
   if (mainWindow && !mainWindow.isDestroyed()) {
+    if (typeof mainWindow.setTitleBarOverlay === 'function') {
+      try { mainWindow.setTitleBarOverlay(getTitleBarOverlay(activeTheme)); } catch {}
+    }
     mainWindow.webContents.send('ui:sync', payload);
   }
   if (hudWindow && !hudWindow.isDestroyed()) {
@@ -278,12 +303,13 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
+    const configPath = path.join(app.getPath('userData'), 'pingdoctor-config.json');
+    engine = new PingDoctorEngine({ configPath });
+
     setupIpc();
     createWindow();
     setupTray();
 
-    const configPath = path.join(app.getPath('userData'), 'pingdoctor-config.json');
-    engine = new PingDoctorEngine({ configPath });
     engine.on('sample', (sample) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('telemetry:sample', sample);
